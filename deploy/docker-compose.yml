@@ -37,12 +37,12 @@ services:
       - handwriting-api
     restart: unless-stopped
 
-  nginx:
-    build:
-      context: ..
-      dockerfile: deploy/nginx/Dockerfile
+  caddy:
+    image: caddy:2-alpine
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
-      - "80:80"
+      - "8080:80"
     depends_on:
       - license-service
       - handwriting-api

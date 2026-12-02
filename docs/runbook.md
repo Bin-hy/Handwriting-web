@@ -7,7 +7,7 @@
 | `license-service` | 8081 / gRPC 9090 | 密钥、额度、订单、管理员、gRPC 授权 |
 | `handwriting-api` | 8082 | Web 客户端 API、导出任务、结果消费、巡检 |
 | `render-worker` | 无 | 消费 Redis 渲染队列，调用核心生成 PDF |
-| `nginx` | 80 | 静态后台 + 反向代理 |
+| `caddy` | 8080（映射容器 80） | API 反向代理；宿主机 Caddy 终止 TLS |
 | MySQL | 3306 | `license` 与 `handwriting` 两个 schema |
 | Redis | 6379 | 队列、限流、会话 |
 | S3 | — | 私有资产与 PDF |
@@ -92,7 +92,7 @@ cd admin-web && pnpm e2e
      ```bash
      echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
      ```
-6. HTTPS 在宿主机 Nginx/Caddy 或腾讯云 CLB 终止，转发到容器 Nginx 的 80 端口。
+6. HTTPS 在宿主机 Caddy 或腾讯云 CLB 终止，转发到容器 Caddy 的 `127.0.0.1:8080`。
 
 ### GitHub 配置
 

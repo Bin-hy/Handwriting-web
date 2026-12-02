@@ -1,15 +1,15 @@
 # CloudBase 静态托管部署指南
 
-本指南用于把手写模拟器前端部署到腾讯云 CloudBase 静态托管；后端仍部署在自己的服务器（Docker Compose + Nginx）。
+本指南用于把手写模拟器前端部署到腾讯云 CloudBase 静态托管；后端仍部署在自己的服务器（Docker Compose + Caddy）。
 
 ## 1. 前置条件
 
 - 已备案域名（CloudBase 自定义域名、API 域名都需要 ICP 备案）。
 - CloudBase 环境（静态网站托管已开通）。
-- 后端 API 已通过 `https://api.example.com` 暴露，且 Nginx/证书正常。
+- 后端 API 已通过 `https://api.example.com` 暴露，且 Caddy/证书正常。
 - 管理后台与 API 建议使用同一主域名的不同子域：
   - `admin.example.com` → CloudBase 静态托管
-  - `api.example.com` → 后端 Nginx
+  - `api.example.com` → 后端 Caddy
 
 同主域名下 Cookie 才默认按 `SameSite=Lax` 发送；跨站部署需要改 `COOKIE_SAME_SITE=none`。
 
@@ -31,7 +31,7 @@ VITE_API_BASE=https://api.example.com/admin/api/v1 pnpm build
 
 产物在 `admin-web/dist`。
 
-> `VITE_API_BASE` 必须是完整 API 前缀；不设置时默认 `/admin/api/v1`，只适合同源/Nginx 托管。
+> `VITE_API_BASE` 必须是完整 API 前缀；不设置时默认 `/admin/api/v1`，只适合同源/Caddy 托管。
 
 ## 3. 上传到 CloudBase
 
@@ -107,7 +107,16 @@ curl -i -X OPTIONS https://api.example.com/admin/api/v1/auth/login \
 ## 8. API 域名与 TLS
 
 - `api.example.com` 解析到你的服务器/CLB。
-- 容器内 Nginx 只监听 80；在宿主机 Nginx/Caddy/腾讯云 CLB 终止 TLS，转发到 `127.0.0.1:80`。
+- 容器内 Caddy 监听 80；在宿主机 Caddy 或腾讯云 CLB 终止 TLS，转发到 `127.0.0.1:8080`。
+
+宿主机 Caddy 示例：
+
+```caddyfile
+api.example.com {
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:8080
+}
+```
 - 必须使用 HTTPS，否则 `COOKIE_SECURE=true` 时 Cookie 不会下发。
 
 ## 9. C 端 Web 客户端

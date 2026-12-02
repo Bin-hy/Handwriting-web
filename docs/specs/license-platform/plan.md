@@ -9,13 +9,13 @@
 | `license-service` | 产品/SKU/调用方、密钥模板与批次、密钥生命周期、额度预占/提交/释放、订单对账、管理员、审计 | Go 单体二进制 | 无状态，可多副本（共享 MySQL/Redis） |
 | `handwriting-api` | Web 客户端 API、资产上传、PDF 任务编排、结果消费、S3 签名下载 | Go 单体二进制 | 无状态，可多副本 |
 | `render-worker` | 消费渲染队列、通过预签名 URL 下载资产、调用核心生成 300 DPI PDF、预签名上传 S3 | Rust 独立 crate + 预构建镜像 | 多消费者水平扩展 |
-| `admin-web` | 管理后台静态站点 | Nginx 静态托管 | CDN |
+| `admin-web` | 管理后台静态站点 | CloudBase 静态托管 | CDN |
 | MySQL | 授权库 `license` + 手写业务库 `handwriting` | 现有实例，独立 schema | 主从/备份 |
 | Redis | 限流、渲染队列、结果队列、管理员会话 | 现有实例 | 哨兵/集群 |
 | S3 | 私有资产与 PDF 产物 | 现有兼容存储 | 生命周期清理 |
 
 ```
-Browser ──HTTPS──> Nginx ──┬── /admin/*  ──> admin-web (static)
+Browser ──HTTPS──> Caddy ──┬── /admin/*  ──> admin-web (CloudBase)
                            ├── /admin/api ─> license-service (HTTP, admin)
                            └── /api/*     ─> handwriting-api (HTTP, client)
                                                    │
@@ -776,7 +776,7 @@ Handwriting-sim-web/
 │   └── src/{api,components,layouts,router,stores,views,styles}
 ├── deploy/
 │   ├── docker-compose.yml
-│   ├── nginx/default.conf
+│   ├── caddy/Caddyfile
 │   └── env.example
 └── docs/specs/license-platform/{spec,plan,task,checklist}.md
 ```
@@ -836,7 +836,7 @@ Handwriting-sim-web/render-worker/
 
 ## 9. 部署与运维
 
-- Docker Compose：`license-service`、`handwriting-api`、`render-worker`、`nginx`；MySQL/Redis/S3 复用现有实例。
+- Docker Compose：`license-service`、`handwriting-api`、`render-worker`、`caddy`；MySQL/Redis/S3 复用现有实例。
 - 迁移用 `golang-migrate`，启动前执行；两个 schema 独立版本。
 - 健康检查：`/healthz`（存活）、`/readyz`（DB/Redis）；Worker 心跳写入 Redis。
 - 可观测：结构化 JSON 日志 + `/healthz` / `/readyz` + 管理端 `/stats`（队列深度、今日失败、Worker 心跳）；不引入 Prometheus，外部 uptime 检查告警。

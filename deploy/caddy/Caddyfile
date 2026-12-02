@@ -1,0 +1,35 @@
+{
+	auto_https off
+}
+
+:80 {
+	encode zstd gzip
+
+	request_body {
+		max_size 40MB
+	}
+
+	handle /admin/api/* {
+		reverse_proxy license-service:8081 {
+			transport http {
+				read_timeout 2m
+			}
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy handwriting-api:8082 {
+			transport http {
+				read_timeout 3m
+			}
+		}
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	handle {
+		respond "not found" 404
+	}
+}

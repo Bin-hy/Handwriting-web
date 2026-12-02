@@ -24,7 +24,7 @@
 | 新建 | `backend/migrations/license/0001_init.sql` | 授权库表 |
 | 新建 | `backend/migrations/handwriting/0001_init.sql` | 业务库表 |
 | 新建 | `admin-web/**` | Vue 3 管理后台 |
-| 新建 | `deploy/{docker-compose.yml,nginx/default.conf,env.example}` | 部署 |
+| 新建 | `deploy/{docker-compose.yml,caddy/Caddyfile,env.example}` | 部署 |
 | 新建 | `Handwriting-sim-rs/crates/render-worker/**` | Rust 渲染 Worker（外部仓库） |
 | 修改 | `docs/specs/license-platform/checklist.md` | 验收清单（后续生成） |
 
@@ -711,13 +711,13 @@
 
 ## 阶段 7：部署与端到端
 
-### T7.1 Docker Compose 与 Nginx
+### T7.1 Docker Compose 与 Caddy
 
-**文件：** `deploy/docker-compose.yml`、`deploy/nginx/default.conf`、`deploy/env.example`
+**文件：** `deploy/docker-compose.yml`、`deploy/caddy/Caddyfile`、`deploy/env.example`
 **依赖：** T2.12、T4.8、T5.5、T6.12
 **步骤：**
-1. 定义 `license-service`、`handwriting-api`、`render-worker`、`nginx` 四个服务；MySQL/Redis/S3 用外部地址。
-2. Nginx：HTTPS、静态后台、`/admin/api` 与 `/api` 反代、上传大小、超时。
+1. 定义 `license-service`、`handwriting-api`、`render-worker`、`caddy` 四个服务；MySQL/Redis/S3 用外部地址。
+2. Caddy：`/admin/api` 与 `/api` 反代、上传大小、超时；TLS 由宿主机 Caddy 终止。
 3. 环境变量模板；健康检查与重启策略。
 4. Worker 镜像按版本固定，不本地构建。
 
