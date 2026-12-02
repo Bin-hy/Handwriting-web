@@ -44,6 +44,8 @@ import {
   loadPanelCollapseState,
   loadPresetFromDialog,
   openTextEditor,
+  resetAutoFit,
+  runAutoFit,
   savePanelCollapseState,
   savePresetToDialog,
   selectPreset,
@@ -99,6 +101,24 @@ const expandedNames = computed<Array<string | number>>({
 const mode = computed(() => workflowMode());
 const showRegions = computed(() => store.regions.length > 0 || mode.value === "document");
 const autoFont = computed(() => !!store.fontPath && store.fontPath === store.autoFontPath);
+
+const anyLocked = computed(() => Object.values(store.autoLocked).some(Boolean));
+const autoFitLabel = computed(() => {
+  const a = store.autoFit;
+  if (a.running) return "正在标定字体与底稿…";
+  if (!a.paperKind) return "换字体 / 纸张后可一键自动适配";
+  const kinds: Record<string, string> = {
+    blank: "纯色纸",
+    ruled: "横线纸",
+    grid: "方格纸",
+    structured: "模板（需手动）",
+    unknown: "未知纸张",
+  };
+  const kind = kinds[a.paperKind] ?? a.paperKind;
+  const conf = Math.round(a.confidence * 100);
+  const note = a.notes[0] ? ` · ${a.notes[0]}` : "";
+  return `${kind} · 置信度 ${conf}%${note}`;
+});
 
 const textParaCount = computed(
   () =>
@@ -276,6 +296,7 @@ function expandRegions(): void {
               v-model:value="store.fontPath"
               placeholder="未选择字体（.ttf/.ttc/.otf）"
               style="flex: 1"
+              @update:value="() => void runAutoFit()"
             />
           </div>
 
@@ -330,6 +351,15 @@ function expandRegions(): void {
 
           <div class="group-card">
             <span class="group-legend">排版参数</span>
+            <div class="field-row" style="margin-bottom: 6px">
+              <NButton size="tiny" secondary :loading="store.autoFit.running" @click="runAutoFit()">
+                自动适配
+              </NButton>
+              <span class="hint-line" style="flex: 1; margin: 0">{{ autoFitLabel }}</span>
+              <NButton v-if="anyLocked" size="tiny" quaternary @click="resetAutoFit()">
+                恢复自动
+              </NButton>
+            </div>
             <div class="sigma-grid">
               <span></span>
               <span class="col-head">数值</span>

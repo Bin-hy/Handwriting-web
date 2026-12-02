@@ -4,6 +4,11 @@
 export class Renderer {
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * 标定字体与底稿并解算布局，返回 `AutoFitOutput` JSON。
+     * `options_json`：`{ textHasMixedWidth, miswriteRate }`。
+     */
+    auto_fit(font_uri: string, background_uri: string, options_json: string): string;
     clear_assets(): void;
     constructor();
     /**
@@ -33,6 +38,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_renderer_free: (a: number, b: number) => void;
+    readonly renderer_auto_fit: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly renderer_clear_assets: (a: number) => void;
     readonly renderer_new: () => number;
     readonly renderer_page_count: (a: number, b: number, c: number, d: number, e: bigint) => void;

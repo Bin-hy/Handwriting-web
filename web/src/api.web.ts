@@ -2,6 +2,7 @@
 //! 让现有 store/组件无需重写即可切换到 WASM 预览。
 
 import type {
+  AutoFitResult,
   DocxImportOutput,
   DocumentImportResult,
   DownloadProgressPayload,
@@ -66,6 +67,21 @@ export const api = {
 
   async exportFiles(_params: UiParams, _dir: string): Promise<string[]> {
     throw new Error("Web 导出服务尚未接入（T6）");
+  },
+
+  /** 本地 WASM 标定字体/底稿并解算布局。 */
+  async autoFitLayout(
+    fontPath: string,
+    backgroundPath: string,
+    text: string,
+    miswriteRate: number,
+  ): Promise<AutoFitResult> {
+    await ensureAsset(fontPath);
+    await ensureAsset(backgroundPath);
+    return getClient().autoFit(fontPath, backgroundPath, {
+      textHasMixedWidth: /[A-Za-z0-9]/.test(text),
+      miswriteRate,
+    });
   },
 
   async exportPdf(_params: UiParams, _path: string): Promise<void> {
@@ -227,14 +243,16 @@ function pickFile(accept: string): Promise<string | null> {
   });
 }
 
+async function ensureAsset(uri: string): Promise<void> {
+  if (!uri || registered.has(uri)) return;
+  const bytes = await readBytes(uri);
+  await getClient().putAsset(uri, bytes);
+  registered.add(uri);
+}
+
 async function ensureAssets(params: UiParams): Promise<void> {
-  const uris = collectAssetUris(params);
-  const renderer = getClient();
-  for (const uri of uris) {
-    if (registered.has(uri)) continue;
-    const bytes = await readBytes(uri);
-    await renderer.putAsset(uri, bytes);
-    registered.add(uri);
+  for (const uri of collectAssetUris(params)) {
+    await ensureAsset(uri);
   }
 }
 

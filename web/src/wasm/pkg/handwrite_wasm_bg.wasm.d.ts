@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_renderer_free: (a: number, b: number) => void;
+export const renderer_auto_fit: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
 export const renderer_clear_assets: (a: number) => void;
 export const renderer_new: () => number;
 export const renderer_page_count: (a: number, b: number, c: number, d: number, e: bigint) => void;

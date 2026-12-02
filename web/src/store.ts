@@ -10,6 +10,8 @@ import { useDebounceFn } from "@vueuse/core";
 import { api, assetUrl, dialogs } from "@api";
 import { loadManifest } from "./platform/web/assets";
 import type {
+  LayoutSolution,
+  PaperKind,
   SystemFontItem,
   UiHandwritingRole,
   UiParams,
@@ -442,6 +444,20 @@ export const store = reactive({
   boundsColor: "#4ca6a6",
   endChars: "，。",
   startChars: "",
+  paperWidthMm: null as number | null,
+  paperHeightMm: null as number | null,
+
+  // ---- 一次性标定 / 自动适配（字体 × 底稿）----
+  autoFit: {
+    running: false,
+    confidence: 0,
+    paperKind: "" as PaperKind | "",
+    notes: [] as string[],
+  },
+  /** 逐字段手动锁定：命中的字段不再被自动解算覆盖 */
+  autoLocked: {} as Record<string, boolean>,
+  /** 最近一次自动写入的值，用于判断用户是否手动改过 */
+  autoApplied: {} as Record<string, number | string>,
 
   // ---- 笔迹角色 ----
   roles: defaultRoles(),
@@ -887,6 +903,10 @@ export async function loadSample(): Promise<void> {
   store.currentPresetName = "";
   store.presetDirty = false;
   store.presetNotice = "";
+  store.autoLocked = {};
+  store.autoApplied = {};
+  store.paperWidthMm = null;
+  store.paperHeightMm = null;
 
   store.fontSize = 140;
   store.wordSpacing = 0;
@@ -1031,6 +1051,8 @@ export function buildParams(): UiParams {
     marginBottom: num(store.marginBottom, 30),
     marginLeft: num(store.marginLeft, 30),
     marginRight: num(store.marginRight, 30),
+    paperWidthMm: store.paperWidthMm,
+    paperHeightMm: store.paperHeightMm,
     fill: store.fontColor,
     miswriteRate: num(store.miswriteRate, 0) / 100,
     miswriteModeIndex: store.miswriteModeIndex,
@@ -1102,6 +1124,110 @@ export async function doRender(): Promise<void> {
 
 const debouncedRender = useDebounceFn(doRender, 300);
 export const scheduleRender = (): void => void debouncedRender();
+
+// ---------------------------------------------------------------- 自动适配
+
+type AutoFieldKey =
+  | "fontSize"
+  | "wordSpacing"
+  | "lineSpacing"
+  | "marginTop"
+  | "marginBottom"
+  | "marginLeft"
+  | "marginRight"
+  | "wordSpacingSigma"
+  | "lineSpacingSigma"
+  | "fontSizeSigma"
+  | "perturbX"
+  | "perturbY"
+  | "perturbThetaText";
+
+const AUTO_FIELDS: { key: AutoFieldKey; from: (s: LayoutSolution) => number | string }[] = [
+  { key: "fontSize", from: (s) => s.fontSize },
+  { key: "wordSpacing", from: (s) => s.wordSpacing },
+  { key: "lineSpacing", from: (s) => s.lineSpacing },
+  { key: "marginTop", from: (s) => s.topMargin },
+  { key: "marginBottom", from: (s) => s.bottomMargin },
+  { key: "marginLeft", from: (s) => s.leftMargin },
+  { key: "marginRight", from: (s) => s.rightMargin },
+  { key: "wordSpacingSigma", from: (s) => s.wordSpacingSigma },
+  { key: "lineSpacingSigma", from: (s) => s.lineSpacingSigma },
+  { key: "fontSizeSigma", from: (s) => s.fontSizeSigma },
+  { key: "perturbX", from: (s) => s.perturbXSigma },
+  { key: "perturbY", from: (s) => s.perturbYSigma },
+  { key: "perturbThetaText", from: (s) => String(s.perturbThetaSigma) },
+];
+
+/** 改回某个字段即视为手动；自动写入的快照值用于对比。 */
+watch(
+  () => AUTO_FIELDS.map(({ key }) => (store as unknown as Record<string, unknown>)[key]),
+  () => {
+    for (const { key } of AUTO_FIELDS) {
+      const applied = store.autoApplied[key];
+      if (applied === undefined) continue;
+      if (String((store as unknown as Record<string, unknown>)[key]) !== String(applied)) {
+        store.autoLocked[key] = true;
+      }
+    }
+  },
+);
+
+/** 标定当前字体/底稿并解算；只覆盖仍为自动的字段。 */
+export async function runAutoFit(): Promise<void> {
+  const fontPath = store.fontPath.trim();
+  const backgroundPath = store.backgroundPath.trim();
+  if (!fontPath || !backgroundPath || store.autoFit.running) return;
+  store.autoFit.running = true;
+  try {
+    const text = [
+      ...store.paragraphs.map((p) => cleanText(p.text)),
+      ...store.regions.map((r) => r.text),
+    ].join("");
+    const result = await api.autoFitLayout(
+      fontPath,
+      backgroundPath,
+      text,
+      num(store.miswriteRate, 0) / 100,
+    );
+    store.autoFit.confidence = result.solution.confidence;
+    store.autoFit.paperKind = result.paper.kind;
+    store.autoFit.notes = result.solution.notes;
+    if (result.solution.confidence < 0.55) {
+      store.status = result.solution.notes[0] || "未能自动适配，请手动微调";
+      return;
+    }
+    let appliedCount = 0;
+    for (const { key, from } of AUTO_FIELDS) {
+      if (store.autoLocked[key]) continue;
+      const value = from(result.solution);
+      (store as unknown as Record<string, unknown>)[key] = value;
+      store.autoApplied[key] = value;
+      appliedCount++;
+    }
+    store.paperWidthMm = result.solution.paperWidthMm;
+    store.paperHeightMm = result.solution.paperHeightMm;
+    if (appliedCount === 0) {
+      store.status = "当前参数均为手动，未覆盖；可点「恢复自动」";
+      return;
+    }
+    scheduleRender();
+    store.status = result.solution.strictGrid
+      ? "已按网格自动适配"
+      : result.solution.notes[0] || "已自动适配";
+  } catch (e) {
+    store.autoFit.notes = [String(e)];
+    store.status = "自动适配失败，已保留当前参数";
+  } finally {
+    store.autoFit.running = false;
+  }
+}
+
+/** 清除逐字段锁定并重新解算。 */
+export function resetAutoFit(): void {
+  store.autoLocked = {};
+  store.autoApplied = {};
+  void runAutoFit();
+}
 export const triggerPreview = scheduleRender;
 
 export function prevPage(): void {
@@ -1280,7 +1406,10 @@ export function matchSystemFont(fontName?: string | null): SystemFontItem | unde
 
 export async function chooseFont(): Promise<void> {
   const p = await dialogs.pickFont();
-  if (typeof p === "string") store.fontPath = p;
+  if (typeof p === "string") {
+    store.fontPath = p;
+    void runAutoFit();
+  }
 }
 
 export async function chooseBackground(): Promise<void> {
@@ -1309,7 +1438,10 @@ export async function chooseBackground(): Promise<void> {
     resetShapes();
   }
   const p = await dialogs.pickImage();
-  if (typeof p === "string") store.backgroundPath = p;
+  if (typeof p === "string") {
+    store.backgroundPath = p;
+    void runAutoFit();
+  }
 }
 
 /**
@@ -1681,6 +1813,14 @@ export function applyPreset(
   meta?: { path?: string; name?: string },
 ): void {
   suppressPresetDirty = true;
+  // 预设按全手动载入：不触发自动重算，后续换字体/底稿也不覆盖这些字段
+  for (const { key } of AUTO_FIELDS) store.autoLocked[key] = true;
+  store.autoApplied = {};
+  store.paperWidthMm = p.paperWidthMm ?? null;
+  store.paperHeightMm = p.paperHeightMm ?? null;
+  store.autoFit.confidence = 0;
+  store.autoFit.paperKind = "";
+  store.autoFit.notes = [];
   store.presetNotice = "";
   store.fontPath = p.fontPath;
   store.backgroundPath = p.backgroundPath;

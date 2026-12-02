@@ -1,4 +1,4 @@
-import type { DocxImportOutput, UiParams } from "../../types";
+import type { AutoFitResult, DocxImportOutput, UiParams } from "../../types";
 import type { WorkerRequest, WorkerResponse, WorkerPage } from "./renderProtocol";
 
 type SuccessResponse = Extract<WorkerResponse, { ok: true }>;
@@ -62,6 +62,16 @@ export class RenderClient {
     const msg = await this.call({ type: "parseDocx", bytes: buffer, fontSize }, [buffer]);
     if (!msg.docx) throw new Error("docx 解析结果为空");
     return msg.docx;
+  }
+
+  async autoFit(
+    fontUri: string,
+    backgroundUri: string,
+    options: { textHasMixedWidth: boolean; miswriteRate: number },
+  ): Promise<AutoFitResult> {
+    const msg = await this.call({ type: "autoFit", fontUri, backgroundUri, options });
+    if (!msg.autoFit) throw new Error("自动适配结果为空");
+    return msg.autoFit;
   }
 
   dispose(): void {
