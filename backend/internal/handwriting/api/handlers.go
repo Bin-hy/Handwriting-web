@@ -19,12 +19,13 @@ import (
 )
 
 type Handlers struct {
-	assets *assets.Service
-	jobs   *job.Service
+	assets     *assets.Service
+	jobs       *job.Service
+	publicBase string
 }
 
-func NewHandlers(assetSvc *assets.Service, jobSvc *job.Service) *Handlers {
-	return &Handlers{assets: assetSvc, jobs: jobSvc}
+func NewHandlers(assetSvc *assets.Service, jobSvc *job.Service, publicBase string) *Handlers {
+	return &Handlers{assets: assetSvc, jobs: jobSvc, publicBase: strings.TrimRight(publicBase, "/")}
 }
 
 type assetResponse struct {

@@ -1,0 +1,456 @@
+{
+  "version": 1,
+  "fonts": [
+    {
+      "id": "ma-shan-zheng",
+      "name": "马善政毛笔楷书",
+      "tags": [
+        "毛笔",
+        "楷书",
+        "OFL",
+        "免费商用"
+      ],
+      "fileUrl": "/api/assets/files/fonts/ma-shan-zheng/MaShanZheng-Regular.ttf",
+      "previewUrl": "",
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org",
+        "spdx": "OFL-1.1"
+      },
+      "sha256": "6eacb00c6d8b39b5fcdc77dd84501f80a503bf508555ed0f3a4773141ecbc887",
+      "size": 4888060,
+      "family": "Ma Shan Zheng"
+    },
+    {
+      "id": "zhi-mang-xing",
+      "name": "志莽行书",
+      "tags": [
+        "行书",
+        "毛笔",
+        "OFL",
+        "免费商用"
+      ],
+      "fileUrl": "/api/assets/files/fonts/zhi-mang-xing/ZhiMangXing-Regular.ttf",
+      "previewUrl": "",
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org",
+        "spdx": "OFL-1.1"
+      },
+      "sha256": "487bfc5011ce6906bb79a98685dd69ae4f63a56c1ab469a5708687a665e474d1",
+      "size": 3397336,
+      "family": "Zhi Mang Xing"
+    },
+    {
+      "id": "long-cang",
+      "name": "龙藏体",
+      "tags": [
+        "行书",
+        "毛笔",
+        "OFL",
+        "免费商用"
+      ],
+      "fileUrl": "/api/assets/files/fonts/long-cang/LongCang-Regular.ttf",
+      "previewUrl": "",
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org",
+        "spdx": "OFL-1.1"
+      },
+      "sha256": "470d03c0f307ba54654ac78c08ecb65fdf797cc549b77b07b102ea3a803ebe72",
+      "size": 4292684,
+      "family": "Long Cang"
+    },
+    {
+      "id": "liu-jian-mao-cao",
+      "name": "柳建毛草",
+      "tags": [
+        "草书",
+        "毛笔",
+        "OFL",
+        "免费商用"
+      ],
+      "fileUrl": "/api/assets/files/fonts/liu-jian-mao-cao/LiuJianMaoCao-Regular.ttf",
+      "previewUrl": "",
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org",
+        "spdx": "OFL-1.1"
+      },
+      "sha256": "4fc4d027df6a21aa15548d67959b2f685939687b15ffebd0e998803ca591da94",
+      "size": 4130292,
+      "family": "Liu Jian Mao Cao"
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "a4-white",
+      "name": "A4 纯白",
+      "category": "基础",
+      "tags": [
+        "A4",
+        "白纸",
+        "极简"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/a4-white.png",
+      "thumbUrl": "/api/assets/files/backgrounds/a4-white.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "fafd8c3b1314324c5ebe72b1cd621aa79502249af9a71a1ead212c659606b37b",
+      "size": 30780
+    },
+    {
+      "id": "a4-lined",
+      "name": "A4 横线信纸",
+      "category": "信纸",
+      "tags": [
+        "A4",
+        "横线",
+        "信纸"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/a4-lined.png",
+      "thumbUrl": "/api/assets/files/backgrounds/a4-lined.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "134852ca4fd682aa7a6844f7410304ccbf3d3922378588ce469d8227c1bf1acc",
+      "size": 35754
+    },
+    {
+      "id": "a4-grid",
+      "name": "A4 方格纸",
+      "category": "基础",
+      "tags": [
+        "A4",
+        "方格",
+        "笔记"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/a4-grid.png",
+      "thumbUrl": "/api/assets/files/backgrounds/a4-grid.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "f1744cf85bb91b5b8e677b7ed10c00a214cc245a67d2cb90056d2e750582fdf1",
+      "size": 84703
+    },
+    {
+      "id": "tianzige",
+      "name": "田字格",
+      "category": "作文",
+      "tags": [
+        "田字格",
+        "练字",
+        "小学"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/tianzige.png",
+      "thumbUrl": "/api/assets/files/backgrounds/tianzige.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "63aa018b8c37abdc5f9f32ded3bfc52d60778e21a81ff1a460d81c7e0e7d4af5",
+      "size": 99030
+    },
+    {
+      "id": "mizige",
+      "name": "米字格",
+      "category": "作文",
+      "tags": [
+        "米字格",
+        "练字",
+        "书法"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/mizige.png",
+      "thumbUrl": "/api/assets/files/backgrounds/mizige.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "0b769100ac6ceebfaec9f231db8d7be46b9a0fad57b04575e3b8f6731b9613c4",
+      "size": 124937
+    },
+    {
+      "id": "composition",
+      "name": "作文纸",
+      "category": "作文",
+      "tags": [
+        "作文",
+        "方格",
+        "考试"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/composition.png",
+      "thumbUrl": "/api/assets/files/backgrounds/composition.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "75186f3c191815cfcbf4fa52416e2820119e88552fcd73c06704563bf661ce70",
+      "size": 84688
+    },
+    {
+      "id": "cornell",
+      "name": "康奈尔笔记",
+      "category": "笔记",
+      "tags": [
+        "康奈尔",
+        "笔记",
+        "学习"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/cornell.png",
+      "thumbUrl": "/api/assets/files/backgrounds/cornell.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "35a1515c3b1344b6aae5a772ded86eaa19d75127109a3850dc5b9ea569ecbbfd",
+      "size": 36431
+    },
+    {
+      "id": "dot-grid",
+      "name": "点阵笔记",
+      "category": "笔记",
+      "tags": [
+        "点阵",
+        "笔记",
+        "手帐"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/dot-grid.png",
+      "thumbUrl": "/api/assets/files/backgrounds/dot-grid.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "3c036ad36de1579a58ac7498b1e485a1fd2d8f6501a431fe844d144b5368d1a0",
+      "size": 36844
+    },
+    {
+      "id": "exam",
+      "name": "试卷答题纸",
+      "category": "考试",
+      "tags": [
+        "试卷",
+        "答题",
+        "考试"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/exam.png",
+      "thumbUrl": "/api/assets/files/backgrounds/exam.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "33f9f9677767cf104c3b2f9da190a3f2f70baf3294f1a501b6c0531c0de7b618",
+      "size": 35368
+    },
+    {
+      "id": "vintage-lined",
+      "name": "复古信纸",
+      "category": "复古",
+      "tags": [
+        "复古",
+        "信纸",
+        "牛皮纸"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/vintage-lined.png",
+      "thumbUrl": "/api/assets/files/backgrounds/vintage-lined.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "e2b9e3ba2939488420d105aa3702fb38f149d74fbe0d1938799d3758638f3c96",
+      "size": 40395
+    },
+    {
+      "id": "letter",
+      "name": "简约信纸",
+      "category": "信纸",
+      "tags": [
+        "信纸",
+        "横线",
+        "简约"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/letter.png",
+      "thumbUrl": "/api/assets/files/backgrounds/letter.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "a1ecd227429cfb297066ff1e535408708de07f243be261b46a05eecdc6bfbb6a",
+      "size": 35568
+    },
+    {
+      "id": "wrongbook",
+      "name": "错题本",
+      "category": "笔记",
+      "tags": [
+        "错题本",
+        "两栏",
+        "复习"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/wrongbook.png",
+      "thumbUrl": "/api/assets/files/backgrounds/wrongbook.thumb.png",
+      "width": 2480,
+      "height": 3508,
+      "sha256": "fddd6348aa966ebc2d19b260985c7f3dc338df221578ab52fcc8a8a806fe6acb",
+      "size": 35660
+    },
+    {
+      "id": "core-a4-notebook",
+      "name": "A4 本子",
+      "category": "基础",
+      "tags": [
+        "A4",
+        "本子",
+        "横线"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/core-a4-notebook.webp",
+      "thumbUrl": "/api/assets/files/backgrounds/core-a4-notebook.thumb.png",
+      "width": 4000,
+      "height": 5657,
+      "sha256": "45fec393389256b3e85038f2b80f73af070321bda5cbf3be7c3ace940c41f73a",
+      "size": 98406
+    },
+    {
+      "id": "core-zuowen",
+      "name": "作文格子（旧版）",
+      "category": "作文",
+      "tags": [
+        "作文",
+        "格子"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/core-zuowen.webp",
+      "thumbUrl": "/api/assets/files/backgrounds/core-zuowen.thumb.png",
+      "width": 4200,
+      "height": 5940,
+      "sha256": "22e402fc2499c2594ccfb57c69b9b0fddbbfbd7d51cf1dbddf55c2bae8a1da9b",
+      "size": 428410
+    },
+    {
+      "id": "core-yellow-lined",
+      "name": "发黄条纸",
+      "category": "复古",
+      "tags": [
+        "复古",
+        "横线"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/core-yellow-lined.webp",
+      "thumbUrl": "/api/assets/files/backgrounds/core-yellow-lined.thumb.png",
+      "width": 4200,
+      "height": 5940,
+      "sha256": "03351fcf41cacf7798f0a7b6627831eae4f158c460793fd704c4488d3411bbe7",
+      "size": 393266
+    },
+    {
+      "id": "core-yellow-grid",
+      "name": "发黄格子纸",
+      "category": "复古",
+      "tags": [
+        "复古",
+        "格子"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/core-yellow-grid.webp",
+      "thumbUrl": "/api/assets/files/backgrounds/core-yellow-grid.thumb.png",
+      "width": 4200,
+      "height": 5940,
+      "sha256": "821b81e99334c0bfcd8fb9a130773c48fabec95eefe5ddf4dc4050f2f6523e23",
+      "size": 804624
+    },
+    {
+      "id": "core-solid-letter",
+      "name": "实线信纸（旧版）",
+      "category": "信纸",
+      "tags": [
+        "信纸",
+        "横线"
+      ],
+      "fileUrl": "/api/assets/files/backgrounds/core-solid-letter.webp",
+      "thumbUrl": "/api/assets/files/backgrounds/core-solid-letter.thumb.png",
+      "width": 4762,
+      "height": 6735,
+      "sha256": "9f65a15662a6fe5ad83bb72ad55ad53fd034692b555f9c3b7318aefd3b96831e",
+      "size": 70144
+    }
+  ],
+  "presets": [
+    {
+      "id": "ma-composition",
+      "name": "毛笔 · 作文纸",
+      "url": "/api/assets/files/presets/ma-composition.json",
+      "description": "毛笔 · 作文纸 · 一键套用字体/纸张/版式",
+      "tags": [
+        "作文",
+        "毛笔",
+        "推荐"
+      ],
+      "fontId": "ma-shan-zheng",
+      "backgroundId": "composition"
+    },
+    {
+      "id": "zhi-letter",
+      "name": "行书 · 简约信纸",
+      "url": "/api/assets/files/presets/zhi-letter.json",
+      "description": "行书 · 简约信纸 · 一键套用字体/纸张/版式",
+      "tags": [
+        "信纸",
+        "行书",
+        "推荐"
+      ],
+      "fontId": "zhi-mang-xing",
+      "backgroundId": "letter"
+    },
+    {
+      "id": "long-tianzige",
+      "name": "毛笔 · 田字格",
+      "url": "/api/assets/files/presets/long-tianzige.json",
+      "description": "毛笔 · 田字格 · 一键套用字体/纸张/版式",
+      "tags": [
+        "练字",
+        "田字格"
+      ],
+      "fontId": "long-cang",
+      "backgroundId": "tianzige"
+    },
+    {
+      "id": "liu-vintage",
+      "name": "毛草 · 复古信纸",
+      "url": "/api/assets/files/presets/liu-vintage.json",
+      "description": "毛草 · 复古信纸 · 一键套用字体/纸张/版式",
+      "tags": [
+        "复古",
+        "信纸"
+      ],
+      "fontId": "liu-jian-mao-cao",
+      "backgroundId": "vintage-lined"
+    },
+    {
+      "id": "ma-cornell",
+      "name": "楷书 · 康奈尔笔记",
+      "url": "/api/assets/files/presets/ma-cornell.json",
+      "description": "楷书 · 康奈尔笔记 · 一键套用字体/纸张/版式",
+      "tags": [
+        "笔记",
+        "康奈尔"
+      ],
+      "fontId": "ma-shan-zheng",
+      "backgroundId": "cornell"
+    },
+    {
+      "id": "long-exam",
+      "name": "行书 · 试卷答题",
+      "url": "/api/assets/files/presets/long-exam.json",
+      "description": "行书 · 试卷答题 · 一键套用字体/纸张/版式",
+      "tags": [
+        "试卷",
+        "答题"
+      ],
+      "fontId": "long-cang",
+      "backgroundId": "exam"
+    },
+    {
+      "id": "zhi-wrongbook",
+      "name": "行书 · 错题本",
+      "url": "/api/assets/files/presets/zhi-wrongbook.json",
+      "description": "行书 · 错题本 · 一键套用字体/纸张/版式",
+      "tags": [
+        "错题本",
+        "复习"
+      ],
+      "fontId": "zhi-mang-xing",
+      "backgroundId": "wrongbook"
+    },
+    {
+      "id": "ma-a4white",
+      "name": "楷书 · A4 白纸",
+      "url": "/api/assets/files/presets/ma-a4white.json",
+      "description": "楷书 · A4 白纸 · 一键套用字体/纸张/版式",
+      "tags": [
+        "白纸",
+        "极简",
+        "推荐"
+      ],
+      "fontId": "ma-shan-zheng",
+      "backgroundId": "a4-white"
+    }
+  ]
+}

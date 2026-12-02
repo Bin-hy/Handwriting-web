@@ -22,6 +22,8 @@ import {
   NSlider,
 } from "naive-ui";
 import FontPicker from "./FontPicker.vue";
+import AssetGalleryModal from "./AssetGalleryModal.vue";
+import PresetStrip from "./PresetStrip.vue";
 import RegionDialog from "./RegionDialog.vue";
 import RegionList from "./RegionList.vue";
 import RoleManager from "./RoleManager.vue";
@@ -130,6 +132,7 @@ const layoutSummary = computed(() => `${store.fontSize}px · 行距 ${store.line
 
 const rolesOpen = ref(false);
 const advancedOpen = ref(false);
+const showPaperGallery = ref(false);
 
 // 文档导入后首次出现区域时自动展开，省得用户找不到「文字区域」
 watch(
@@ -198,6 +201,8 @@ function expandRegions(): void {
           {{ store.presetNotice }}
         </div>
       </div>
+
+      <PresetStrip />
 
       <QuickChecklist />
 
@@ -315,12 +320,9 @@ function expandRegions(): void {
 
           <div v-if="mode !== 'document'" class="field-row">
             <span class="field-label">纸张</span>
-            <NInput
-              v-model:value="store.backgroundPath"
-              size="small"
-              placeholder="未选择纸张（png/jpg/webp/bmp）"
-            />
-            <NButton size="small" @click="chooseBackground()">选择</NButton>
+            <NInput :value="currentBackgroundLabel()" size="small" readonly placeholder="未选择纸张" />
+            <NButton size="small" type="primary" secondary @click="showPaperGallery = true">素材库</NButton>
+            <NButton size="small" @click="chooseBackground()">上传</NButton>
           </div>
           <div v-else class="hint-line" style="margin-top: 0">
             当前使用文档底图；换纸张请重新导入文档，或导入 Word 正文切回文字模式。
@@ -467,5 +469,10 @@ function expandRegions(): void {
 
     <TextEditorModal />
     <RegionDialog />
+    <AssetGalleryModal
+      v-model:show="showPaperGallery"
+      kind="background"
+      @select="(path: string) => { store.backgroundPath = path; }"
+    />
   </aside>
 </template>

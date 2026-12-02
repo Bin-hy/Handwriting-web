@@ -18,8 +18,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      "/api": "http://127.0.0.1:8080",
-      "/assets": "http://127.0.0.1:8080",
+      "/api": "http://127.0.0.1:8082",
+      "/assets": "http://127.0.0.1:8082",
     },
   },
   envPrefix: ["VITE_"],

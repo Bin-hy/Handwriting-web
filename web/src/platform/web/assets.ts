@@ -1,6 +1,7 @@
 import type { AssetManifest, BackgroundAsset, FontAsset } from "../../generated";
 
-const MANIFEST_URL = "/api/assets/manifest";
+const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
+const MANIFEST_URL = `${API_BASE}/api/assets/manifest`;
 const CACHE_NAME = "handwrite-assets-v1";
 
 let manifestPromise: Promise<AssetManifest> | null = null;

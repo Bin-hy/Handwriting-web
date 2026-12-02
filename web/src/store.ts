@@ -8,6 +8,7 @@ import { nextTick, reactive, watch } from "vue";
 import { createDiscreteApi } from "naive-ui";
 import { useDebounceFn } from "@vueuse/core";
 import { api, assetUrl, dialogs } from "@api";
+import { loadManifest } from "./platform/web/assets";
 import type {
   SystemFontItem,
   UiHandwritingRole,
@@ -414,6 +415,8 @@ export interface ShapeDefaultStyle {
 export const store = reactive({
   // ---- 系统字体缓存 ----
   systemFonts: [] as SystemFontItem[],
+  /** 内置资产 URI（asset://font/id、asset://image/id）到展示名。 */
+  assetLabels: {} as Record<string, string>,
 
   // ---- 参数表单（与 Slint 版控件一一对应）----
   fontPath: "",
@@ -642,6 +645,7 @@ function joinFsPath(dir: string, ...parts: string[]): string {
 export function currentFontLabel(): string {
   const p = store.fontPath.trim();
   if (!p) return "未选择字体";
+  if (store.assetLabels[p]) return store.assetLabels[p];
   const found = store.systemFonts.find((f) => f.path === p);
   return found ? found.name : fileName(p);
 }
@@ -649,7 +653,8 @@ export function currentFontLabel(): string {
 export function currentBackgroundLabel(): string {
   if ((store.docPages?.length ?? 0) > 0) return `文档底图 ${store.docPages!.length} 页`;
   const p = store.backgroundPath.trim();
-  return p ? fileName(p) : "未选择纸张";
+  if (!p) return "未选择纸张";
+  return store.assetLabels[p] ?? fileName(p);
 }
 
 export function hasTextContent(): boolean {
@@ -1879,6 +1884,11 @@ function normalizeHex(s: string): string {
 export async function refreshPresets(): Promise<void> {
   try {
     store.presets = await api.listPresets();
+    const manifest = await loadManifest();
+    const labels: Record<string, string> = {};
+    manifest.fonts.forEach((f) => { labels[`asset://font/${f.id}`] = f.name; });
+    manifest.backgrounds.forEach((b) => { labels[`asset://image/${b.id}`] = b.name; });
+    store.assetLabels = labels;
   } catch {
     store.presets = [];
   }

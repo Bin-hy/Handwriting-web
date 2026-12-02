@@ -20,6 +20,8 @@ func NewRouter(h *Handlers, rdb *goredis.Client, allowedOrigins []string, rateLi
 	r.Use(rateLimitMiddleware(rdb, rateLimit))
 
 	r.Get("/healthz", health.Handler("handwriting-api"))
+	r.Get("/api/assets/manifest", h.AssetManifest)
+	r.Get("/api/assets/files/*", h.AssetFile)
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/assets", h.UploadAsset)
 		r.Post("/exports", h.CreateExport)

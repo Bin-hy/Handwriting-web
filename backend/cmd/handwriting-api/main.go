@@ -86,7 +86,7 @@ func main() {
 	reconciler := reconcile.New(hw, licenseClient, objects, log)
 	go reconciler.Run(ctx)
 
-	handler := api.NewRouter(api.NewHandlers(assetSvc, jobSvc), rdb, cfg.HandwritingAllowedOrigins, 120)
+	handler := api.NewRouter(api.NewHandlers(assetSvc, jobSvc, cfg.PublicAPIBase), rdb, cfg.HandwritingAllowedOrigins, 120)
 	root := http.NewServeMux()
 	root.Handle("/readyz", health.ReadyHandler(
 		func(ctx context.Context) error { return db.PingContext(ctx) },

@@ -7,10 +7,11 @@
 //! 3. 点击「系统字体」按钮通过虚拟滚动 / 搜索弹窗快速选择已安装字体
 //! 4. 点击「浏览」按钮调用系统原生文件选择器挑选 .ttf/.ttc/.otf 文件
 
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { NAutoComplete, NButton, NPopselect } from "naive-ui";
 import { dialogs } from "@api";
 import { initSystemFonts, store } from "../store";
+import AssetGalleryModal from "./AssetGalleryModal.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -34,6 +35,8 @@ const emit = defineEmits<{
 const inputSize = computed<"small" | "medium">(() =>
   props.size === "tiny" ? "small" : (props.size as "small" | "medium")
 );
+
+const showGallery = ref(false);
 
 onMounted(() => {
   if (store.systemFonts.length === 0) {
@@ -142,11 +145,27 @@ async function onPickFile() {
     <NButton
       :size="props.size"
       :disabled="props.disabled"
+      type="primary"
+      secondary
+      style="flex-shrink: 0"
+      @click="showGallery = true"
+    >
+      素材库
+    </NButton>
+    <NButton
+      :size="props.size"
+      :disabled="props.disabled"
       style="flex-shrink: 0"
       @click="onPickFile"
     >
       浏览
     </NButton>
+
+    <AssetGalleryModal
+      v-model:show="showGallery"
+      kind="font"
+      @select="(path: string) => emit('update:value', path)"
+    />
   </div>
 </template>
 
