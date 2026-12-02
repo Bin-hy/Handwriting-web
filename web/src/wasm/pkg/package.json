@@ -1,0 +1,17 @@
+{
+  "name": "handwrite-wasm",
+  "type": "module",
+  "description": "手写模拟器 WASM 渲染外壳",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "handwrite_wasm_bg.wasm",
+    "handwrite_wasm.js",
+    "handwrite_wasm.d.ts"
+  ],
+  "main": "handwrite_wasm.js",
+  "types": "handwrite_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

@@ -1,0 +1,10 @@
+# Node / frontend
+node_modules/
+dist/
+.vite/
+*.log
+.env
+.env.local
+
+# Local runtime data
+data/
