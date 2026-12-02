@@ -1,0 +1,49 @@
+services:
+  license-service:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    command: ["/usr/local/bin/license-service"]
+    env_file: .env
+    environment:
+      PORT: "8081"
+    ports:
+      - "8081:8081"
+      - "9090:9090"
+    restart: unless-stopped
+
+  handwriting-api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    command: ["/usr/local/bin/handwriting-api"]
+    env_file: .env
+    environment:
+      PORT: "8082"
+    ports:
+      - "8082:8082"
+    depends_on:
+      - license-service
+    restart: unless-stopped
+
+  render-worker:
+    build:
+      context: ../..
+      dockerfile: Handwriting-sim-web/deploy/render-worker.Dockerfile
+    env_file: .env
+    environment:
+      REDIS_URL: ${REDIS_URL}
+    depends_on:
+      - handwriting-api
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: deploy/nginx/Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - license-service
+      - handwriting-api
+    restart: unless-stopped

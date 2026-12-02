@@ -1,0 +1,236 @@
+package config
+
+import (
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Role string
+
+const (
+	RoleLicense     Role = "license"
+	RoleHandwriting Role = "handwriting"
+)
+
+type Config struct {
+	Role Role
+
+	LicenseDBDSN     string
+	HandwritingDBDSN string
+
+	RedisAddr     string
+	RedisPassword string
+	RedisDB       int
+
+	S3Endpoint  string
+	S3Bucket    string
+	S3AccessKey string
+	S3SecretKey string
+	S3UseSSL    bool
+
+	LicenseGRPCListenAddr string
+	LicenseGRPCAddr       string
+	LicenseClientID       string
+	LicenseClientSecret   string
+
+	ProductID string
+
+	KeyHashPepper          string
+	KeyKEK                 []byte
+	KeyKEKVersion          int
+	AdminSessionSecret     string
+	CSRFSecret             string
+	AllowedOrigin          string
+	CookieSecure           bool
+	AdminSessionTTL        time.Duration
+	AdminBootstrapUsername string
+	AdminBootstrapPassword string
+
+	RenderJobStream    string
+	RenderResultStream string
+
+	PDFTTL   time.Duration
+	AssetTTL time.Duration
+
+	DefaultDailyExportCap int
+	DefaultDailyPageCap   int
+	DefaultMaxPagesPerJob int
+}
+
+type lookupFunc func(string) (string, bool)
+
+// Load reads configuration for the given service role from the environment.
+func Load(role Role) (*Config, error) {
+	return loadFrom(role, os.LookupEnv)
+}
+
+func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
+	cfg := &Config{
+		Role:                  role,
+		RedisDB:               0,
+		S3UseSSL:              false,
+		LicenseGRPCListenAddr: ":9090",
+		AllowedOrigin:         "http://localhost:5173",
+		CookieSecure:          false,
+		AdminSessionTTL:       8 * time.Hour,
+		RenderJobStream:       "render:jobs",
+		RenderResultStream:    "render:results",
+		PDFTTL:                24 * time.Hour,
+		AssetTTL:              7 * 24 * time.Hour,
+		DefaultDailyExportCap: 20,
+		DefaultDailyPageCap:   300,
+		DefaultMaxPagesPerJob: 100,
+		KeyKEKVersion:         1,
+	}
+
+	var errs []error
+	var kekRaw string
+	required := func(name string, dst *string) {
+		if v, ok := lookup(name); ok && strings.TrimSpace(v) != "" {
+			*dst = strings.TrimSpace(v)
+			return
+		}
+		errs = append(errs, fmt.Errorf("%s is required", name))
+	}
+	optional := func(name, def string, dst *string) {
+		if v, ok := lookup(name); ok && strings.TrimSpace(v) != "" {
+			*dst = strings.TrimSpace(v)
+			return
+		}
+		*dst = def
+	}
+	optionalInt := func(name string, def int, dst *int) {
+		v, ok := lookup(name)
+		if !ok || strings.TrimSpace(v) == "" {
+			*dst = def
+			return
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s must be an integer: %w", name, err))
+			return
+		}
+		*dst = n
+	}
+	optionalBool := func(name string, def bool, dst *bool) {
+		v, ok := lookup(name)
+		if !ok || strings.TrimSpace(v) == "" {
+			*dst = def
+			return
+		}
+		b, err := strconv.ParseBool(strings.TrimSpace(v))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s must be a boolean: %w", name, err))
+			return
+		}
+		*dst = b
+	}
+	optionalHours := func(name string, def time.Duration, dst *time.Duration) {
+		v, ok := lookup(name)
+		if !ok || strings.TrimSpace(v) == "" {
+			*dst = def
+			return
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil || n <= 0 {
+			errs = append(errs, fmt.Errorf("%s must be a positive integer", name))
+			return
+		}
+		*dst = time.Duration(n) * time.Hour
+	}
+
+	required("REDIS_ADDR", &cfg.RedisAddr)
+	optional("REDIS_PASSWORD", "", &cfg.RedisPassword)
+	optionalInt("REDIS_DB", 0, &cfg.RedisDB)
+	optional("ALLOWED_ORIGIN", "http://localhost:5173", &cfg.AllowedOrigin)
+	optional("RENDER_JOB_STREAM", "render:jobs", &cfg.RenderJobStream)
+	optional("RENDER_RESULT_STREAM", "render:results", &cfg.RenderResultStream)
+	optionalHours("PDF_TTL_HOURS", 24*time.Hour, &cfg.PDFTTL)
+	optionalHours("ASSET_TTL_HOURS", 7*24*time.Hour, &cfg.AssetTTL)
+	optionalInt("DEFAULT_DAILY_EXPORT_CAP", 20, &cfg.DefaultDailyExportCap)
+	optionalInt("DEFAULT_DAILY_PAGE_CAP", 300, &cfg.DefaultDailyPageCap)
+	optionalInt("DEFAULT_MAX_PAGES_PER_JOB", 100, &cfg.DefaultMaxPagesPerJob)
+
+	switch role {
+	case RoleLicense:
+		required("LICENSE_DB_DSN", &cfg.LicenseDBDSN)
+		required("KEY_HASH_PEPPER", &cfg.KeyHashPepper)
+		required("KEY_KEK", &kekRaw)
+		required("ADMIN_SESSION_SECRET", &cfg.AdminSessionSecret)
+		required("CSRF_SECRET", &cfg.CSRFSecret)
+		optional("LICENSE_GRPC_LISTEN_ADDR", ":9090", &cfg.LicenseGRPCListenAddr)
+		optionalInt("KEY_KEK_VERSION", 1, &cfg.KeyKEKVersion)
+		optionalBool("COOKIE_SECURE", false, &cfg.CookieSecure)
+		optionalHours("ADMIN_SESSION_TTL_HOURS", 8*time.Hour, &cfg.AdminSessionTTL)
+		optional("ADMIN_BOOTSTRAP_USERNAME", "", &cfg.AdminBootstrapUsername)
+		optional("ADMIN_BOOTSTRAP_PASSWORD", "", &cfg.AdminBootstrapPassword)
+	case RoleHandwriting:
+		required("HANDWRITING_DB_DSN", &cfg.HandwritingDBDSN)
+		required("LICENSE_GRPC_ADDR", &cfg.LicenseGRPCAddr)
+		required("LICENSE_CLIENT_ID", &cfg.LicenseClientID)
+		required("LICENSE_CLIENT_SECRET", &cfg.LicenseClientSecret)
+		required("PRODUCT_ID", &cfg.ProductID)
+		required("S3_ENDPOINT", &cfg.S3Endpoint)
+		required("S3_BUCKET", &cfg.S3Bucket)
+		required("S3_ACCESS_KEY", &cfg.S3AccessKey)
+		required("S3_SECRET_KEY", &cfg.S3SecretKey)
+		optionalBool("S3_USE_SSL", false, &cfg.S3UseSSL)
+	default:
+		errs = append(errs, fmt.Errorf("unknown role %q", role))
+	}
+
+	if role == RoleLicense && kekRaw != "" {
+		kek, err := base64.StdEncoding.DecodeString(kekRaw)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("KEY_KEK must be base64: %w", err))
+		} else if len(kek) != 32 {
+			errs = append(errs, fmt.Errorf("KEY_KEK must decode to 32 bytes, got %d", len(kek)))
+		} else {
+			cfg.KeyKEK = kek
+		}
+	}
+
+	if err := errors.Join(errs...); err != nil {
+		return nil, fmt.Errorf("invalid %s config: %w", role, err)
+	}
+	return cfg, nil
+}
+
+// DefaultForTest returns a fully populated configuration for unit tests.
+func DefaultForTest() *Config {
+	return &Config{
+		Role:                  RoleHandwriting,
+		LicenseDBDSN:          "user:pass@tcp(127.0.0.1:3306)/license?parseTime=true",
+		HandwritingDBDSN:      "user:pass@tcp(127.0.0.1:3306)/handwriting?parseTime=true",
+		RedisAddr:             "127.0.0.1:6379",
+		S3Endpoint:            "127.0.0.1:9000",
+		S3Bucket:              "handwriting-private",
+		S3AccessKey:           "minio",
+		S3SecretKey:           "minio-secret",
+		LicenseGRPCListenAddr: ":9090",
+		LicenseGRPCAddr:       "127.0.0.1:9090",
+		LicenseClientID:       "client-1",
+		LicenseClientSecret:   "secret",
+		ProductID:             "prod-1",
+		KeyHashPepper:         "test-pepper",
+		KeyKEK:                make([]byte, 32),
+		KeyKEKVersion:         1,
+		AdminSessionSecret:    "test-session-secret",
+		CSRFSecret:            "test-csrf-secret",
+		AllowedOrigin:         "http://localhost:5173",
+		CookieSecure:          false,
+		AdminSessionTTL:       8 * time.Hour,
+		RenderJobStream:       "render:jobs",
+		RenderResultStream:    "render:results",
+		PDFTTL:                24 * time.Hour,
+		AssetTTL:              7 * 24 * time.Hour,
+		DefaultDailyExportCap: 20,
+		DefaultDailyPageCap:   300,
+		DefaultMaxPagesPerJob: 100,
+	}
+}

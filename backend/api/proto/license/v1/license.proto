@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package license.v1;
+
+option go_package = "handwriting/web/backend/gen/license/v1;licensev1";
+
+service LicenseService {
+  rpc Validate(ValidateRequest) returns (ValidateResponse);
+  rpc Reserve(ReserveRequest) returns (ReserveResponse);
+  rpc Commit(CommitRequest) returns (CommitResponse);
+  rpc Release(ReleaseRequest) returns (ReleaseResponse);
+  rpc GetEntitlement(GetEntitlementRequest) returns (GetEntitlementResponse);
+}
+
+message ValidateRequest {
+  string key = 1;
+  uint32 pages = 2;
+}
+message ValidateResponse {
+  bool valid = 1;
+  string reason = 2;
+  optional int64 remaining_uses = 3;
+  optional int64 expires_at = 4;
+}
+
+message ReserveRequest {
+  string key = 1;
+  string job_id = 2;
+  string idempotency_key = 3;
+  uint32 pages = 4;
+  string client_ip = 5;
+  string user_agent = 6;
+}
+message ReserveResponse {
+  string reservation_id = 1;
+  optional int64 remaining_uses = 2;
+  optional int64 expires_at = 3;
+  int64 reservation_expires_at = 4;
+  string key_prefix = 5;
+}
+
+message CommitRequest {
+  string reservation_id = 1;
+}
+message CommitResponse {
+  bool ok = 1;
+}
+
+message ReleaseRequest {
+  string reservation_id = 1;
+  string reason = 2;
+}
+message ReleaseResponse {
+  bool ok = 1;
+}
+
+message GetEntitlementRequest {
+  string key = 1;
+}
+message GetEntitlementResponse {
+  string status = 1;
+  optional int64 remaining_uses = 2;
+  optional int64 expires_at = 3;
+  int64 daily_exports_used = 4;
+  int64 daily_pages_used = 5;
+}
