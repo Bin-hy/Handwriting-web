@@ -41,6 +41,8 @@ services:
   caddy:
     image: caddy:2-alpine
     profiles: ["proxy"]
+    networks:
+      - my-network
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
@@ -54,6 +56,8 @@ services:
     image: ${BACKEND_IMAGE}:${IMAGE_TAG}
     command: ["/usr/local/bin/migrate", "all"]
     env_file: .env
+    networks:
+      - my-network
     profiles: ["tools"]
 
 networks:
