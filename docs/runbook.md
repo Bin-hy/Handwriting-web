@@ -71,23 +71,69 @@ cd admin-web && pnpm e2e
 4. 在「批次」生成密钥并导出 CSV；导入淘宝自动发货工具。
 5. 导入订单 CSV 对账；退款时未使用的绑定密钥会自动撤销。
 
-## 生产部署
+## 生产部署（GitHub Actions + 自建服务器）
 
-1. 准备外部 MySQL、Redis、S3 兼容存储，创建私有 bucket。
-2. `cp deploy/env.example deploy/.env`，填写全部必填项；`REDIS_URL` 使用容器可达地址。
-3. 构建并启动：
-   ```bash
-   cd deploy
-   docker compose up -d --build
-   ```
-4. 执行迁移：
-   ```bash
-   docker compose run --rm license-service /usr/local/bin/migrate all
-   ```
-5. 首次启动会按 `ADMIN_BOOTSTRAP_*` 创建超级管理员。
-6. Nginx 对外提供 80；生产需在上层加 HTTPS 与备案域名。
+后端以 Docker 镜像部署；GitHub Actions 在 main 分支构建并推送 GHCR，然后 SSH 到服务器拉取镜像、执行迁移并重启。
 
-Worker 镜像构建上下文是上级目录（需要同时包含 `Handwriting-sim-rs` 与 `Handwriting-sim-web`），首次构建会编译 Rust 核心，耗时较长。生产可把镜像推到私有 registry 后固定版本。
+### 服务器准备
+
+1. 准备域名、ICP 备案、MySQL、Redis、S3 兼容存储（私有 bucket）。
+2. 在服务器克隆仓库到固定目录，例如 `/opt/handwriting-web`；该目录只用于部署，不做手工修改。
+3. 配置环境变量：
+   ```bash
+   cd /opt/handwriting-web
+   cp deploy/env.example deploy/.env
+   # 编辑 deploy/.env：数据库、Redis、S3、KEY_KEK、pepper、ALLOWED_ORIGIN、COOKIE_*、镜像地址
+   ```
+4. 安装 Docker + Compose，确保部署用户能执行 `docker`。
+5. 登录镜像仓库（二选一）：
+   - 把 GHCR 包设为 public；
+   - 或创建只读 PAT（`read:packages`），登录：
+     ```bash
+     echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
+     ```
+6. HTTPS 在宿主机 Nginx/Caddy 或腾讯云 CLB 终止，转发到容器 Nginx 的 80 端口。
+
+### GitHub 配置
+
+在仓库 Settings → Environments 创建 `production`，配置 Secrets：
+
+| Secret | 说明 |
+|---|---|
+| `SSH_HOST` | 服务器 IP/域名 |
+| `SSH_USER` | 部署用户 |
+| `SSH_KEY` | 部署私钥 |
+| `SSH_PORT` | SSH 端口，可省略（默认 22） |
+| `DEPLOY_PATH` | 服务器仓库路径，如 `/opt/handwriting-web` |
+| `GHCR_USER` | GitHub 用户名（拉取私有镜像用） |
+| `GHCR_TOKEN` | 只读 PAT（`read:packages`）；镜像 public 可留空 |
+| `CORE_REPO_TOKEN` | 读取 `Bin-hy/Handwriting-sim-rs` 的 PAT；核心仓库 public 可留空 |
+
+推送 `main` 后 `.github/workflows/deploy.yml` 会：
+
+1. 运行 Go 测试与管理台构建。
+2. 构建并推送 `handwriting-backend` 与 `handwriting-render-worker` 镜像（tag：`sha-前12位` 与 `latest`）。
+3. SSH 到服务器：`git reset --hard origin/main` → `docker compose pull` → 运行 `migrate all` → `up -d` → 健康检查 `/readyz`。
+
+服务器 `.env` 不在 Git 中，**不会被 reset 覆盖**；但也意味着环境变量变更需要手动维护。
+
+### 手工回退
+
+```bash
+cd /opt/handwriting-web
+docker compose -f deploy/docker-compose.prod.yml ps
+docker compose -f deploy/docker-compose.prod.yml logs -f handwriting-api
+# 回滚到某个 tag
+IMAGE_TAG=<旧的12位sha> docker compose -f deploy/docker-compose.prod.yml up -d
+```
+
+### 前端
+
+管理后台与 Web 客户端建议部署到腾讯云 CloudBase 静态托管，详见 [deploy/cloudbase.md](../deploy/cloudbase.md)。核心注意点：
+
+- 构建时设置 `VITE_API_BASE=https://api.example.com/admin/api/v1`（客户端为 `/api/v1`）。
+- 自定义域名需 ICP；管理后台与 API 用同一主域名的子域，Cookie `SameSite=Lax` 才能跨子域发送。
+- 后端 `ALLOWED_ORIGIN` 必须等于前端 Origin；跨站场景改用 `COOKIE_SAME_SITE=none` + `COOKIE_SECURE=true`。
 
 ## 售出库存
 

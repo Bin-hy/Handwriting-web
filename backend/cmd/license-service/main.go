@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -71,7 +72,23 @@ func main() {
 	}
 
 	sessions := admin.NewSessionStore(rdb, cfg.AdminSessionTTL)
-	auth := admin.NewAuth(st, sessions, cipher, cfg.CookieSecure)
+	sameSite := http.SameSiteLaxMode
+	switch strings.ToLower(strings.TrimSpace(cfg.CookieSameSite)) {
+	case "", "lax":
+		sameSite = http.SameSiteLaxMode
+	case "strict":
+		sameSite = http.SameSiteStrictMode
+	case "none":
+		sameSite = http.SameSiteNoneMode
+		if !cfg.CookieSecure {
+			log.Error("COOKIE_SAME_SITE=none requires COOKIE_SECURE=true")
+			os.Exit(1)
+		}
+	default:
+		log.Error("invalid COOKIE_SAME_SITE", "value", cfg.CookieSameSite)
+		os.Exit(1)
+	}
+	auth := admin.NewAuth(st, sessions, cipher, cfg.CookieSecure, sameSite)
 
 	rpcServer := rpc.NewServer(quota, st, hasher)
 	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(rpcServer.UnaryAuthInterceptor))
@@ -95,6 +112,7 @@ func main() {
 	defer grpcServer.Stop()
 
 	handler := admin.NewRouter(auth, admin.NewHandlers(st, batchService, hasher, rdb, cfg.RenderJobStream, cfg.RenderResultStream, "render-workers"))
+	handler = admin.CORSMiddleware(cfg.AllowedOrigin)(handler)
 	root := http.NewServeMux()
 	root.Handle("/readyz", health.ReadyHandler(
 		func(ctx context.Context) error { return db.PingContext(ctx) },

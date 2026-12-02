@@ -1,0 +1,46 @@
+services:
+  license-service:
+    image: ${BACKEND_IMAGE}:${IMAGE_TAG}
+    command: ["/usr/local/bin/license-service"]
+    env_file: .env
+    environment:
+      PORT: "8081"
+    ports:
+      - "127.0.0.1:8081:8081"
+    restart: unless-stopped
+
+  handwriting-api:
+    image: ${BACKEND_IMAGE}:${IMAGE_TAG}
+    command: ["/usr/local/bin/handwriting-api"]
+    env_file: .env
+    environment:
+      PORT: "8082"
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      - license-service
+    restart: unless-stopped
+
+  render-worker:
+    image: ${WORKER_IMAGE}:${IMAGE_TAG}
+    env_file: .env
+    depends_on:
+      - handwriting-api
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx/api.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "80:80"
+    depends_on:
+      - license-service
+      - handwriting-api
+    restart: unless-stopped
+
+  migrate:
+    image: ${BACKEND_IMAGE}:${IMAGE_TAG}
+    command: ["/usr/local/bin/migrate", "all"]
+    env_file: .env
+    profiles: ["tools"]

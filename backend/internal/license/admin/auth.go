@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/pquerna/otp/totp"
@@ -38,9 +39,10 @@ type Auth struct {
 	now          func() time.Time
 	issuer       string
 	secureCookie bool
+	sameSite     http.SameSite
 }
 
-func NewAuth(store AdminStore, sessions *SessionStore, cipher *crypto.Cipher, secureCookie bool) *Auth {
+func NewAuth(store AdminStore, sessions *SessionStore, cipher *crypto.Cipher, secureCookie bool, sameSite http.SameSite) *Auth {
 	return &Auth{
 		store:        store,
 		sessions:     sessions,
@@ -48,10 +50,12 @@ func NewAuth(store AdminStore, sessions *SessionStore, cipher *crypto.Cipher, se
 		now:          func() time.Time { return time.Now().UTC() },
 		issuer:       "Handwriting Simulator",
 		secureCookie: secureCookie,
+		sameSite:     sameSite,
 	}
 }
 
-func (a *Auth) SecureCookie() bool { return a.secureCookie }
+func (a *Auth) SecureCookie() bool      { return a.secureCookie }
+func (a *Auth) SameSite() http.SameSite { return a.sameSite }
 
 type LoginResult struct {
 	SessionID    string

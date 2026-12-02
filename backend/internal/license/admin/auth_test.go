@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -80,7 +81,7 @@ func newAuthFixture(t *testing.T) *authFixture {
 	}
 	st := &fakeAdminStore{byName: map[string]*domain.AdminUser{"root": admin}, byID: map[string]*domain.AdminUser{admin.ID: admin}}
 	sessions := NewSessionStore(rdb, time.Hour)
-	return &authFixture{auth: NewAuth(st, sessions, cipher, false), store: st, cipher: cipher, admin: admin}
+	return &authFixture{auth: NewAuth(st, sessions, cipher, false, http.SameSiteLaxMode), store: st, cipher: cipher, admin: admin}
 }
 
 func TestLoginAndSession(t *testing.T) {

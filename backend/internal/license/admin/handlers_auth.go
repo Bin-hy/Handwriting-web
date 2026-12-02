@@ -87,7 +87,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: SessionCookie, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: h.auth.SecureCookie(), SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: h.auth.SecureCookie(), SameSite: h.auth.SameSite(),
 	})
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -181,7 +181,7 @@ func (h *AuthHandler) setSessionCookie(w http.ResponseWriter, sid string) {
 	http.SetCookie(w, &http.Cookie{
 		Name: SessionCookie, Value: sid, Path: "/",
 		MaxAge: 8 * 3600, HttpOnly: true,
-		Secure: h.auth.SecureCookie(), SameSite: http.SameSiteLaxMode,
+		Secure: h.auth.SecureCookie(), SameSite: h.auth.SameSite(),
 	})
 }
 

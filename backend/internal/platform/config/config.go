@@ -47,6 +47,7 @@ type Config struct {
 	CSRFSecret             string
 	AllowedOrigin          string
 	CookieSecure           bool
+	CookieSameSite         string
 	AdminSessionTTL        time.Duration
 	AdminBootstrapUsername string
 	AdminBootstrapPassword string
@@ -77,6 +78,7 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		LicenseGRPCListenAddr: ":9090",
 		AllowedOrigin:         "http://localhost:5173",
 		CookieSecure:          false,
+		CookieSameSite:        "lax",
 		AdminSessionTTL:       8 * time.Hour,
 		RenderJobStream:       "render:jobs",
 		RenderResultStream:    "render:results",
@@ -166,6 +168,7 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		optional("LICENSE_GRPC_LISTEN_ADDR", ":9090", &cfg.LicenseGRPCListenAddr)
 		optionalInt("KEY_KEK_VERSION", 1, &cfg.KeyKEKVersion)
 		optionalBool("COOKIE_SECURE", false, &cfg.CookieSecure)
+		optional("COOKIE_SAME_SITE", "lax", &cfg.CookieSameSite)
 		optionalHours("ADMIN_SESSION_TTL_HOURS", 8*time.Hour, &cfg.AdminSessionTTL)
 		optional("ADMIN_BOOTSTRAP_USERNAME", "", &cfg.AdminBootstrapUsername)
 		optional("ADMIN_BOOTSTRAP_PASSWORD", "", &cfg.AdminBootstrapPassword)
@@ -224,6 +227,7 @@ func DefaultForTest() *Config {
 		CSRFSecret:            "test-csrf-secret",
 		AllowedOrigin:         "http://localhost:5173",
 		CookieSecure:          false,
+		CookieSameSite:        "lax",
 		AdminSessionTTL:       8 * time.Hour,
 		RenderJobStream:       "render:jobs",
 		RenderResultStream:    "render:results",

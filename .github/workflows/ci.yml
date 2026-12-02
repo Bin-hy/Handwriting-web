@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache-dependency-path: backend/go.sum
+      - name: Test and vet
+        working-directory: backend
+        run: |
+          go test ./...
+          go vet ./...
+
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: admin-web/pnpm-lock.yaml
+      - name: Install and build
+        working-directory: admin-web
+        run: |
+          pnpm install --frozen-lockfile --allow-build=esbuild
+          pnpm build
+      - name: Playwright
+        working-directory: admin-web
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm e2e
+
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Handwriting-sim-web
+      - uses: actions/checkout@v4
+        with:
+          repository: Bin-hy/Handwriting-sim-rs
+          ref: master
+          path: Handwriting-sim-rs
+          token: ${{ secrets.CORE_REPO_TOKEN || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Handwriting-sim-web/render-worker
+      - name: Cargo check
+        working-directory: Handwriting-sim-web/render-worker
+        run: cargo check

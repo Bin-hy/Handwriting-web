@@ -11,6 +11,8 @@ export class ApiError extends Error {
 let csrfToken = sessionStorage.getItem('csrf') || ''
 let reauthToken = ''
 
+const API_BASE = (import.meta.env.VITE_API_BASE || '/admin/api/v1').replace(/\/$/, '')
+
 export function setCsrf(token: string) {
   csrfToken = token
   sessionStorage.setItem('csrf', token)
@@ -49,7 +51,7 @@ async function parseError(res: Response) {
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const method = (options.method || 'GET').toUpperCase()
-  const res = await fetch(`/admin/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     method,
     headers: buildHeaders(method, options.body),
@@ -69,7 +71,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 export async function download(path: string, filename: string) {
-  const res = await fetch(`/admin/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
     headers: buildHeaders('POST', null),
     credentials: 'include',
