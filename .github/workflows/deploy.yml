@@ -131,7 +131,7 @@ jobs:
         env:
           IMAGE_TAG: ${{ needs.build.outputs.tag }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          GHCR_USER: ${{ secrets.GHCR_USER }}
-          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
           BACKEND_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/handwriting-backend
           WORKER_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/handwriting-render-worker
