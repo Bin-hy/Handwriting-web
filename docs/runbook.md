@@ -73,7 +73,7 @@ cd admin-web && pnpm e2e
 
 ## 生产部署（GitHub Actions + 自建服务器）
 
-后端以 Docker 镜像部署；GitHub Actions 在 main 分支构建并推送 GHCR，然后 SSH 到服务器拉取镜像、执行迁移并重启。
+后端以 Docker 镜像部署；GitHub Actions 在 main 分支触发，SSH 到服务器本地构建镜像、执行迁移并重启，不依赖外部镜像仓库。
 
 ### 服务器准备
 
@@ -86,13 +86,7 @@ cd admin-web && pnpm e2e
    # 编辑 deploy/.env：数据库、Redis、S3、KEY_KEK、pepper、ALLOWED_ORIGIN、COOKIE_*、镜像地址
    ```
 4. 安装 Docker + Compose，确保部署用户能执行 `docker`。
-5. 登录镜像仓库（二选一）：
-   - 把 GHCR 包设为 public；
-   - 或创建只读 PAT（`read:packages`），登录：
-     ```bash
-     echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
-     ```
-6. HTTPS 在宿主机 Caddy 或腾讯云 CLB 终止，转发到容器 Caddy 的 `127.0.0.1:8080`。
+5. HTTPS 在宿主机 Caddy 或腾讯云 CLB 终止，转发到容器 Caddy 的 `127.0.0.1:8080`。
 
 ### GitHub 配置
 
@@ -105,15 +99,16 @@ cd admin-web && pnpm e2e
 | `SSH_KEY` | 部署私钥 |
 | `SSH_PORT` | SSH 端口，可省略（默认 22） |
 | `DEPLOY_PATH` | 服务器仓库路径，如 `/opt/handwriting-web` |
-| `GHCR_USER` | GitHub 用户名（拉取私有镜像用） |
-| `GHCR_TOKEN` | 只读 PAT（`read:packages`）；镜像 public 可留空 |
-| `CORE_REPO_TOKEN` | 读取 `Bin-hy/Handwriting-sim-rs` 的 PAT；核心仓库 public 可留空 |
+| `CORE_REPO_TOKEN` | 可选；CI 的 Worker 检查读取核心仓库，public 可留空 |
 
 推送 `main` 后 `.github/workflows/deploy.yml` 会：
 
 1. 运行 Go 测试与管理台构建。
-2. 构建并推送 `handwriting-backend` 与 `handwriting-render-worker` 镜像（tag：`sha-前12位` 与 `latest`）。
-3. SSH 到服务器：`git reset --hard origin/main` → `docker compose pull` → 运行 `migrate all` → `up -d` → 健康检查 `/readyz`。
+2. SSH 到服务器：`git reset --hard origin/main`。
+3. 在服务器本地构建 `handwriting-backend` 与 `handwriting-render-worker` 镜像（tag 为提交 SHA）。
+4. 启动 MySQL/Redis → 运行 `migrate all` → `up -d` → 健康检查 `/readyz`。
+
+镜像不推送到 GHCR；服务器直接使用本地构建的镜像，避免跨境 registry 不稳定。
 
 服务器 `.env` 不在 Git 中，**不会被 reset 覆盖**；但也意味着环境变量变更需要手动维护。
 

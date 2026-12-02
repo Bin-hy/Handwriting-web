@@ -7,11 +7,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
-
-env:
-  REGISTRY: ghcr.io
-  IMAGE_OWNER: bin-hy
 
 jobs:
   test:
@@ -39,64 +34,8 @@ jobs:
           pnpm install --frozen-lockfile --allow-build=esbuild
           pnpm build
 
-  build:
-    needs: test
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.tag.outputs.short }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: Handwriting-sim-web
-      - uses: actions/checkout@v4
-        with:
-          repository: Bin-hy/Handwriting-sim-rs
-          ref: feat/latex-math
-          path: Handwriting-sim-rs
-          token: ${{ secrets.CORE_REPO_TOKEN || github.token }}
-      - id: tag
-        run: echo "short=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Prepare worker build context
-        run: |
-          cat > .dockerignore <<'EOF'
-          **/node_modules
-          **/target
-          **/dist
-          **/test-results
-          **/playwright-report
-          **/.git
-          Handwriting-sim-web/web
-          EOF
-      - name: Build backend image
-        uses: docker/build-push-action@v6
-        with:
-          context: Handwriting-sim-web/backend
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/handwriting-backend:${{ steps.tag.outputs.short }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/handwriting-backend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Build worker image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Handwriting-sim-web/deploy/render-worker.Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/handwriting-render-worker:${{ steps.tag.outputs.short }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/handwriting-render-worker:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
   deploy:
-    needs: build
+    needs: test
     runs-on: ubuntu-latest
     environment: production
     concurrency:
@@ -110,28 +49,30 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          envs: IMAGE_TAG,DEPLOY_PATH,GHCR_USER,GHCR_TOKEN,BACKEND_IMAGE,WORKER_IMAGE
+          command_timeout: 20m
+          envs: IMAGE_TAG,DEPLOY_PATH
           script: |
             set -e
             cd "$DEPLOY_PATH"
-            if [ -n "$GHCR_TOKEN" ]; then
-              echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            fi
             git fetch origin main
             git reset --hard origin/main
+
             export IMAGE_TAG
-            export BACKEND_IMAGE
-            export WORKER_IMAGE
-            docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.data.yml --env-file deploy/.env pull
+            export BACKEND_IMAGE=handwriting-backend
+            export WORKER_IMAGE=handwriting-render-worker
+
+            printf '%s\n' '**/.git' '**/target' '**/node_modules' '**/dist' '**/mysql-data' '**/redis-data' > ../.dockerignore
+
+            docker build -t "$BACKEND_IMAGE:$IMAGE_TAG" backend
+            docker build -f deploy/render-worker.Dockerfile -t "$WORKER_IMAGE:$IMAGE_TAG" ..
+
+            docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.data.yml --env-file deploy/.env up -d mysql redis
             docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.data.yml --env-file deploy/.env --profile tools run --rm migrate
             docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.data.yml --env-file deploy/.env up -d
             docker image prune -f
+
             curl -fsS http://127.0.0.1:8081/readyz
             curl -fsS http://127.0.0.1:8082/readyz
         env:
-          IMAGE_TAG: ${{ needs.build.outputs.tag }}
+          IMAGE_TAG: ${{ github.sha }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ github.token }}
-          BACKEND_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/handwriting-backend
-          WORKER_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/handwriting-render-worker
