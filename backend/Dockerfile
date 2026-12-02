@@ -14,4 +14,4 @@ COPY --from=build /out/ /usr/local/bin/
 RUN adduser -D -H app
 USER app
 EXPOSE 8081 8082 9090
-ENTRYPOINT ["/usr/local/bin/license-service"]
+CMD ["/usr/local/bin/license-service"]

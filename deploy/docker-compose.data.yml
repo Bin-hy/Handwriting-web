@@ -13,6 +13,8 @@ services:
     volumes:
       - ./mysql-data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - my-network
     restart: unless-stopped
 
   redis:
@@ -27,4 +29,10 @@ services:
       - allkeys-lru
     volumes:
       - ./redis-data:/data
+    networks:
+      - my-network
     restart: unless-stopped
+
+networks:
+  my-network:
+    external: true

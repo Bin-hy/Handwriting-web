@@ -1,0 +1,23 @@
+# 手写模拟器 API / 对象存储（宿主机 Caddy 片段）
+hw-api.gataccay.com {
+	encode zstd gzip
+	request_body {
+		max_size 40MB
+	}
+	handle /admin/api/* {
+		reverse_proxy license-service:8081
+	}
+	handle /api/* {
+		reverse_proxy handwriting-api:8082
+	}
+	handle /healthz {
+		respond "ok" 200
+	}
+}
+
+hw-oss.gataccay.com {
+	encode zstd gzip
+	reverse_proxy host.docker.internal:9000 {
+		header_up Host {host}
+	}
+}

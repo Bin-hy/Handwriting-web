@@ -7,6 +7,8 @@ services:
       PORT: "8081"
     ports:
       - "127.0.0.1:8081:8081"
+    networks:
+      - my-network
     restart: unless-stopped
 
   handwriting-api:
@@ -15,8 +17,12 @@ services:
     env_file: .env
     environment:
       PORT: "8082"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8082:8082"
+    networks:
+      - my-network
     depends_on:
       - license-service
     restart: unless-stopped
@@ -24,6 +30,10 @@ services:
   render-worker:
     image: ${WORKER_IMAGE}:${IMAGE_TAG}
     env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - my-network
     depends_on:
       - handwriting-api
     restart: unless-stopped
@@ -44,3 +54,7 @@ services:
     command: ["/usr/local/bin/migrate", "all"]
     env_file: .env
     profiles: ["tools"]
+
+networks:
+  my-network:
+    external: true
