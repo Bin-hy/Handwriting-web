@@ -114,6 +114,29 @@ func (h *AuthHandler) Reauth(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"reauth_token": token, "expires_in": 300})
 }
 
+func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	admin, ok := AdminFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
+		return
+	}
+	var req struct {
+		NewPassword string `json:"new_password"`
+	}
+	if err := httpx.Decode(r, &req); err != nil || len(req.NewPassword) < 12 {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_BODY", "新密码至少 12 位")
+		return
+	}
+	if err := h.auth.ChangePassword(r.Context(), admin, req.NewPassword); err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "更新密码失败")
+		return
+	}
+	if h.audit != nil {
+		_ = h.audit(r.Context(), r, "auth.change_password", admin.ID)
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 func (h *AuthHandler) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 	admin, ok := AdminFromContext(r.Context())
 	if !ok {

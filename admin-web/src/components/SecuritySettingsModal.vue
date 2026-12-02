@@ -99,6 +99,37 @@ function disable() {
   })
 }
 
+const newPassword = ref('')
+const confirmPassword = ref('')
+const passwordLoading = ref(false)
+
+function changePassword() {
+  if (newPassword.value.length < 12) {
+    message.warning('新密码至少 12 位')
+    return
+  }
+  if (newPassword.value !== confirmPassword.value) {
+    message.warning('两次输入的新密码不一致')
+    return
+  }
+  requireReauth(async () => {
+    passwordLoading.value = true
+    try {
+      await api('/auth/password', {
+        method: 'POST',
+        body: JSON.stringify({ new_password: newPassword.value }),
+      })
+      newPassword.value = ''
+      confirmPassword.value = ''
+      message.success('密码已修改')
+    } catch (err) {
+      message.error(errorMessage(err))
+    } finally {
+      passwordLoading.value = false
+    }
+  })
+}
+
 watch(
   () => props.show,
   (v) => {
@@ -106,6 +137,8 @@ watch(
       step.value = 'idle'
       otpauthUrl.value = ''
       code.value = ''
+      newPassword.value = ''
+      confirmPassword.value = ''
     }
   },
 )
@@ -153,6 +186,29 @@ watch(
           <n-button type="error" :loading="loading" @click="disable">停用 2FA</n-button>
         </div>
       </template>
+
+      <div class="password-section">
+        <strong>修改密码</strong>
+        <p class="muted">修改后请使用新密码登录，新密码至少 12 位。</p>
+        <div class="password-form">
+          <n-input
+            v-model:value="newPassword"
+            type="password"
+            show-password-on="click"
+            placeholder="新密码（至少 12 位）"
+          />
+          <n-input
+            v-model:value="confirmPassword"
+            type="password"
+            show-password-on="click"
+            placeholder="确认新密码"
+            @keyup.enter="changePassword"
+          />
+        </div>
+        <div class="actions">
+          <n-button type="primary" :loading="passwordLoading" @click="changePassword">修改密码</n-button>
+        </div>
+      </div>
 
       <template #footer>
         <div style="display: flex; justify-content: flex-end">
@@ -220,5 +276,27 @@ watch(
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+}
+
+.password-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.password-section strong {
+  font-size: 13px;
+}
+
+.password-section p {
+  margin: 4px 0 0;
+  font-size: 11px;
+}
+
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
 }
 </style>
