@@ -160,9 +160,9 @@ watch(
         </div>
       </template>
     </n-card>
-
-    <ReauthModal v-model:show="showReauth" @success="onReauthSuccess" />
   </n-modal>
+
+  <ReauthModal v-model:show="showReauth" @success="onReauthSuccess" />
 </template>
 
 <style scoped>
