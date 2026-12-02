@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Bin-hy/Handwriting-sim-rs
-          ref: master
+          ref: feat/latex-math
           path: Handwriting-sim-rs
           token: ${{ secrets.CORE_REPO_TOKEN || github.token }}
       - id: tag
