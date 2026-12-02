@@ -14,9 +14,9 @@ import (
 	"handwriting/web/backend/internal/platform/httpx"
 )
 
-func NewRouter(h *Handlers, rdb *goredis.Client, allowedOrigin string, rateLimit int) http.Handler {
+func NewRouter(h *Handlers, rdb *goredis.Client, allowedOrigins []string, rateLimit int) http.Handler {
 	r := chi.NewRouter()
-	r.Use(corsMiddleware(allowedOrigin))
+	r.Use(corsMiddleware(allowedOrigins))
 	r.Use(rateLimitMiddleware(rdb, rateLimit))
 
 	r.Get("/healthz", health.Handler("handwriting-api"))
@@ -30,11 +30,15 @@ func NewRouter(h *Handlers, rdb *goredis.Client, allowedOrigin string, rateLimit
 	return r
 }
 
-func corsMiddleware(allowedOrigin string) func(http.Handler) http.Handler {
+func corsMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {
+	allowed := make(map[string]bool, len(allowedOrigins))
+	for _, origin := range allowedOrigins {
+		allowed[origin] = true
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			origin := r.Header.Get("Origin")
-			if allowedOrigin != "" && origin == allowedOrigin {
+			if origin != "" && allowed[origin] {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")

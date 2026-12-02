@@ -1,6 +1,6 @@
 FROM node:22-alpine AS build
 WORKDIR /app
-RUN corepack enable || npm install -g pnpm@12
+RUN npm config set registry https://registry.npmmirror.com && npm install -g pnpm@12
 COPY admin-web/package.json admin-web/pnpm-lock.yaml admin-web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --allow-build=esbuild
 COPY admin-web/ ./

@@ -40,17 +40,18 @@ type Config struct {
 
 	ProductID string
 
-	KeyHashPepper          string
-	KeyKEK                 []byte
-	KeyKEKVersion          int
-	AdminSessionSecret     string
-	CSRFSecret             string
-	AllowedOrigin          string
-	CookieSecure           bool
-	CookieSameSite         string
-	AdminSessionTTL        time.Duration
-	AdminBootstrapUsername string
-	AdminBootstrapPassword string
+	KeyHashPepper             string
+	KeyKEK                    []byte
+	KeyKEKVersion             int
+	AdminSessionSecret        string
+	CSRFSecret                string
+	AllowedOrigin             string
+	HandwritingAllowedOrigins []string
+	CookieSecure              bool
+	CookieSameSite            string
+	AdminSessionTTL           time.Duration
+	AdminBootstrapUsername    string
+	AdminBootstrapPassword    string
 
 	RenderJobStream    string
 	RenderResultStream string
@@ -72,22 +73,23 @@ func Load(role Role) (*Config, error) {
 
 func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 	cfg := &Config{
-		Role:                  role,
-		RedisDB:               0,
-		S3UseSSL:              false,
-		LicenseGRPCListenAddr: ":9090",
-		AllowedOrigin:         "http://localhost:5173",
-		CookieSecure:          false,
-		CookieSameSite:        "lax",
-		AdminSessionTTL:       8 * time.Hour,
-		RenderJobStream:       "render:jobs",
-		RenderResultStream:    "render:results",
-		PDFTTL:                24 * time.Hour,
-		AssetTTL:              7 * 24 * time.Hour,
-		DefaultDailyExportCap: 20,
-		DefaultDailyPageCap:   300,
-		DefaultMaxPagesPerJob: 100,
-		KeyKEKVersion:         1,
+		Role:                      role,
+		RedisDB:                   0,
+		S3UseSSL:                  false,
+		LicenseGRPCListenAddr:     ":9090",
+		AllowedOrigin:             "http://localhost:5173",
+		HandwritingAllowedOrigins: []string{"http://localhost:5173"},
+		CookieSecure:              false,
+		CookieSameSite:            "lax",
+		AdminSessionTTL:           8 * time.Hour,
+		RenderJobStream:           "render:jobs",
+		RenderResultStream:        "render:results",
+		PDFTTL:                    24 * time.Hour,
+		AssetTTL:                  7 * 24 * time.Hour,
+		DefaultDailyExportCap:     20,
+		DefaultDailyPageCap:       300,
+		DefaultMaxPagesPerJob:     100,
+		KeyKEKVersion:             1,
 	}
 
 	var errs []error
@@ -187,6 +189,12 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		errs = append(errs, fmt.Errorf("unknown role %q", role))
 	}
 
+	if role == RoleHandwriting {
+		raw := cfg.AllowedOrigin
+		optional("HANDWRITING_ALLOWED_ORIGINS", cfg.AllowedOrigin, &raw)
+		cfg.HandwritingAllowedOrigins = splitCSV(raw)
+	}
+
 	if role == RoleLicense && kekRaw != "" {
 		kek, err := base64.StdEncoding.DecodeString(kekRaw)
 		if err != nil {
@@ -204,37 +212,57 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 	return cfg, nil
 }
 
+func (cfg *Config) IsAllowedOrigin(origin string) bool {
+	for _, allowed := range cfg.HandwritingAllowedOrigins {
+		if origin == allowed {
+			return true
+		}
+	}
+	return false
+}
+
+func splitCSV(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if v := strings.TrimSpace(part); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 // DefaultForTest returns a fully populated configuration for unit tests.
 func DefaultForTest() *Config {
 	return &Config{
-		Role:                  RoleHandwriting,
-		LicenseDBDSN:          "user:pass@tcp(127.0.0.1:3306)/license?parseTime=true",
-		HandwritingDBDSN:      "user:pass@tcp(127.0.0.1:3306)/handwriting?parseTime=true",
-		RedisAddr:             "127.0.0.1:6379",
-		S3Endpoint:            "127.0.0.1:9000",
-		S3Bucket:              "handwriting-private",
-		S3AccessKey:           "minio",
-		S3SecretKey:           "minio-secret",
-		LicenseGRPCListenAddr: ":9090",
-		LicenseGRPCAddr:       "127.0.0.1:9090",
-		LicenseClientID:       "client-1",
-		LicenseClientSecret:   "secret",
-		ProductID:             "prod-1",
-		KeyHashPepper:         "test-pepper",
-		KeyKEK:                make([]byte, 32),
-		KeyKEKVersion:         1,
-		AdminSessionSecret:    "test-session-secret",
-		CSRFSecret:            "test-csrf-secret",
-		AllowedOrigin:         "http://localhost:5173",
-		CookieSecure:          false,
-		CookieSameSite:        "lax",
-		AdminSessionTTL:       8 * time.Hour,
-		RenderJobStream:       "render:jobs",
-		RenderResultStream:    "render:results",
-		PDFTTL:                24 * time.Hour,
-		AssetTTL:              7 * 24 * time.Hour,
-		DefaultDailyExportCap: 20,
-		DefaultDailyPageCap:   300,
-		DefaultMaxPagesPerJob: 100,
+		Role:                      RoleHandwriting,
+		LicenseDBDSN:              "user:pass@tcp(127.0.0.1:3306)/license?parseTime=true",
+		HandwritingDBDSN:          "user:pass@tcp(127.0.0.1:3306)/handwriting?parseTime=true",
+		RedisAddr:                 "127.0.0.1:6379",
+		S3Endpoint:                "127.0.0.1:9000",
+		S3Bucket:                  "handwriting-private",
+		S3AccessKey:               "minio",
+		S3SecretKey:               "minio-secret",
+		LicenseGRPCListenAddr:     ":9090",
+		LicenseGRPCAddr:           "127.0.0.1:9090",
+		LicenseClientID:           "client-1",
+		LicenseClientSecret:       "secret",
+		ProductID:                 "prod-1",
+		KeyHashPepper:             "test-pepper",
+		KeyKEK:                    make([]byte, 32),
+		KeyKEKVersion:             1,
+		AdminSessionSecret:        "test-session-secret",
+		CSRFSecret:                "test-csrf-secret",
+		AllowedOrigin:             "http://localhost:5173",
+		HandwritingAllowedOrigins: []string{"http://localhost:5173"},
+		CookieSecure:              false,
+		CookieSameSite:            "lax",
+		AdminSessionTTL:           8 * time.Hour,
+		RenderJobStream:           "render:jobs",
+		RenderResultStream:        "render:results",
+		PDFTTL:                    24 * time.Hour,
+		AssetTTL:                  7 * 24 * time.Hour,
+		DefaultDailyExportCap:     20,
+		DefaultDailyPageCap:       300,
+		DefaultMaxPagesPerJob:     100,
 	}
 }

@@ -13,6 +13,13 @@
 
 同主域名下 Cookie 才默认按 `SameSite=Lax` 发送；跨站部署需要改 `COOKIE_SAME_SITE=none`。
 
+管理端和 C 端 Web 可以是不同 Origin：
+
+```ini
+ALLOWED_ORIGIN=https://admin.example.com
+HANDWRITING_ALLOWED_ORIGINS=https://app.example.com
+```
+
 ## 2. 构建管理后台
 
 ```bash
