@@ -50,6 +50,12 @@ func (f *fakeAdminStore) SetAdminTOTP(_ context.Context, id string, secret []byt
 	}
 	return nil
 }
+func (f *fakeAdminStore) SetAdminPassword(_ context.Context, id, hash string) error {
+	if a, ok := f.byID[id]; ok {
+		a.PasswordHash = hash
+	}
+	return nil
+}
 
 var errNoRows = errors.New("no rows")
 
@@ -107,6 +113,25 @@ func TestLoginAndSession(t *testing.T) {
 	}
 	if _, _, err := f.auth.Me(ctx, res.SessionID); !errors.Is(err, ErrNoSession) {
 		t.Fatalf("expected no session, got %v", err)
+	}
+}
+
+func TestChangePassword(t *testing.T) {
+	f := newAuthFixture(t)
+	ctx := context.Background()
+
+	const newPassword = "a different horse battery"
+	if err := f.auth.ChangePassword(ctx, f.admin, newPassword); err != nil {
+		t.Fatalf("change password: %v", err)
+	}
+	if !VerifyPassword(f.admin.PasswordHash, newPassword) {
+		t.Fatal("stored hash does not match new password")
+	}
+	if _, err := f.auth.Login(ctx, "root", "correct horse battery staple", ""); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("old password still accepted: %v", err)
+	}
+	if _, err := f.auth.Login(ctx, "root", newPassword, ""); err != nil {
+		t.Fatalf("login with new password: %v", err)
 	}
 }
 

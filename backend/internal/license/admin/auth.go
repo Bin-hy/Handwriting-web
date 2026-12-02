@@ -30,6 +30,7 @@ type AdminStore interface {
 	CreateAdmin(ctx context.Context, a *domain.AdminUser) error
 	UpdateAdminLogin(ctx context.Context, id string, at time.Time, failed int, lockedUntil *time.Time) error
 	SetAdminTOTP(ctx context.Context, id string, secret []byte) error
+	SetAdminPassword(ctx context.Context, id, hash string) error
 }
 
 type Auth struct {
@@ -159,6 +160,18 @@ func (a *Auth) Reauth(ctx context.Context, sid, password, totpCode string) (stri
 
 func (a *Auth) CheckReauth(ctx context.Context, adminID, token string) bool {
 	return a.sessions.CheckReauth(ctx, adminID, token)
+}
+
+func (a *Auth) ChangePassword(ctx context.Context, admin *domain.AdminUser, newPassword string) error {
+	hash, err := HashPassword(newPassword)
+	if err != nil {
+		return fmt.Errorf("hash password: %w", err)
+	}
+	if err := a.store.SetAdminPassword(ctx, admin.ID, hash); err != nil {
+		return fmt.Errorf("set password: %w", err)
+	}
+	admin.PasswordHash = hash
+	return nil
 }
 
 func (a *Auth) SetupTOTP(ctx context.Context, admin *domain.AdminUser) (string, error) {

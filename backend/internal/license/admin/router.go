@@ -26,6 +26,7 @@ func NewRouter(auth *Auth, h *Handlers) http.Handler {
 			r.Get("/auth/me", authHandler.Me)
 			r.Post("/auth/logout", authHandler.Logout)
 			r.Post("/auth/reauth", authHandler.Reauth)
+			r.With(RequireReauth(auth)).Post("/auth/password", authHandler.ChangePassword)
 			r.With(RequireReauth(auth)).Post("/auth/totp/setup", authHandler.SetupTOTP)
 			r.With(RequireReauth(auth)).Post("/auth/totp/confirm", authHandler.ConfirmTOTP)
 			r.With(RequireReauth(auth)).Post("/auth/totp/disable", authHandler.DisableTOTP)
