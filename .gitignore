@@ -9,3 +9,7 @@ admin-web/test-results/
 admin-web/playwright-report/
 render-worker/target/
 deploy/.env
+deploy/mysql-data/
+deploy/redis-data/
+web/node_modules/
+web/dist/
