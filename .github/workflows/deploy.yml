@@ -54,7 +54,7 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          command_timeout: 20m
+          command_timeout: 45m
           envs: IMAGE_TAG,DEPLOY_PATH
           script: |
             set -e
