@@ -33,6 +33,11 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --allow-build=esbuild
           pnpm build
+      - name: Web build
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          VITE_API_BASE=https://hw-api.gataccay.com pnpm build
 
   deploy:
     needs: test
@@ -56,6 +61,20 @@ jobs:
             cd "$DEPLOY_PATH"
             git fetch origin main
             git reset --hard origin/main
+
+            CORE_DIR="$(cd "$DEPLOY_PATH/.." && pwd)/Handwriting-sim-rs"
+            CORE_REF="${CORE_REF:-feat/server-paper-size}"
+            if [ ! -d "$CORE_DIR/.git" ]; then
+              echo "core repo missing: $CORE_DIR" >&2
+              exit 1
+            fi
+            cd "$CORE_DIR"
+            git remote set-url origin git@github.com:Bin-hy/Handwriting-sim-rs.git \
+              || git remote add origin git@github.com:Bin-hy/Handwriting-sim-rs.git
+            git fetch origin "$CORE_REF"
+            git checkout -B "$CORE_REF" "origin/$CORE_REF"
+            echo "core ref: $(git rev-parse --short HEAD) ($CORE_REF)"
+            cd "$DEPLOY_PATH"
 
             export IMAGE_TAG
             export BACKEND_IMAGE=handwriting-backend

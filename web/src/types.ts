@@ -143,6 +143,9 @@ export interface UiParams {
   marginBottom: number;
   marginLeft: number;
   marginRight: number;
+  /** 纸张物理尺寸（mm）；缺省 = 旧行为 300 DPI 页面 */
+  paperWidthMm?: number | null;
+  paperHeightMm?: number | null;
   fill: string;
   miswriteRate: number;
   miswriteModeIndex: number;
@@ -157,6 +160,45 @@ export interface UiParams {
   startChars: string;
   boundsVisible: boolean;
   boundsColor: string;
+}
+
+/** 自动适配解算结果（core LayoutSolution，camelCase） */
+export type PaperKind = "blank" | "ruled" | "grid" | "structured" | "unknown";
+
+export interface LayoutSolution {
+  fontSize: number;
+  wordSpacing: number;
+  lineSpacing: number;
+  leftMargin: number;
+  rightMargin: number;
+  topMargin: number;
+  bottomMargin: number;
+  wordSpacingSigma: number;
+  lineSpacingSigma: number;
+  fontSizeSigma: number;
+  perturbXSigma: number;
+  perturbYSigma: number;
+  perturbThetaSigma: number;
+  paperWidthMm: number | null;
+  paperHeightMm: number | null;
+  strictGrid: boolean;
+  confidence: number;
+  notes: string[];
+}
+
+export interface PaperProfile {
+  kind: PaperKind;
+  width_px: number;
+  height_px: number;
+  confidence: number;
+  paper_width_mm: number | null;
+  paper_height_mm: number | null;
+}
+
+export interface AutoFitResult {
+  solution: LayoutSolution;
+  paper: PaperProfile;
+  font: unknown;
 }
 
 /** render_preview 返回的单页预览 PNG */

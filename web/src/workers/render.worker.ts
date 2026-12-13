@@ -59,6 +59,11 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         post({ id: req.id, ok: true, docx: JSON.parse(json) });
         return;
       }
+      case "autoFit": {
+        const json = r.auto_fit(req.fontUri, req.backgroundUri, JSON.stringify(req.options));
+        post({ id: req.id, ok: true, autoFit: JSON.parse(json) });
+        return;
+      }
     }
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
