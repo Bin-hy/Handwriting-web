@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from "vue";
-import { NTag } from "naive-ui";
+import { NButton, NTag } from "naive-ui";
 import { loadManifest } from "../platform/web/assets";
 import { selectPreset, store } from "../store";
 import type { AssetManifest } from "../generated";
+import AssetGalleryModal from "./AssetGalleryModal.vue";
 
 const manifest = ref<AssetManifest | null>(null);
+const showGallery = ref(false);
 
 onMounted(async () => {
   try {
@@ -34,6 +36,12 @@ function selected(id: string) {
 function choose(id: string) {
   void selectPreset(`asset://preset/${id}`);
 }
+
+const total = computed(() => manifest.value?.presets.length ?? 0);
+
+function onGallerySelect(path: string) {
+  void selectPreset(path);
+}
 </script>
 
 <template>
@@ -41,6 +49,15 @@ function choose(id: string) {
     <div class="preset-strip-head">
       <span class="preset-strip-title">精选方案</span>
       <span class="preset-strip-sub">一键套用字体、纸张与版式</span>
+      <n-button
+        v-if="total > 4"
+        size="tiny"
+        quaternary
+        class="preset-strip-more"
+        @click="showGallery = true"
+      >
+        全部 {{ total }} 套 →
+      </n-button>
     </div>
     <div class="preset-strip-row">
       <button
@@ -66,6 +83,13 @@ function choose(id: string) {
         </div>
       </button>
     </div>
+
+    <AssetGalleryModal
+      v-model:show="showGallery"
+      kind="preset"
+      :current="store.currentPresetPath"
+      @select="onGallerySelect"
+    />
   </div>
 </template>
 
@@ -89,6 +113,10 @@ function choose(id: string) {
 .preset-strip-sub {
   font-size: 11px;
   color: var(--text-sub);
+}
+.preset-strip-more {
+  margin-left: auto;
+  font-size: 11px;
 }
 .preset-strip-row {
   display: grid;

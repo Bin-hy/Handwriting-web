@@ -49,7 +49,7 @@ function restartOnboarding(): void {
                   <div class="step-text">
                     右栏顶部的<strong>「当前方案」</strong>可以一键载入「字体 + 纸张 + 版式」组合；
                     想单独换字迹，展开<strong>「② 字迹」</strong>选择字体（支持 <code>.ttf</code> / <code>.ttc</code> / <code>.otf</code>）。
-                    软件不内置商业字体，首次会自动选用系统楷体；想更像手写，推荐换成自己的手写体。
+                    首次会自动选用一款可用字体；想更像手写，可在「字迹」里切换到内置手写字体或导入自己的手写体。
                   </div>
                 </div>
               </div>

@@ -43,7 +43,9 @@ func (h *Handlers) AssetManifest(w http.ResponseWriter, r *http.Request) {
 			obj, _ := item.(map[string]any)
 			for _, key := range []string{"fileUrl", "previewUrl", "thumbUrl", "url"} {
 				value, ok := obj[key].(string)
-				if ok && strings.HasPrefix(value, "/") {
+				// 只重写 API 托管路径；/fonts/... 由 Web 前端同源静态托管，
+				// 浏览器按页面 Origin 解析，不能替换成 API 域名。
+				if ok && strings.HasPrefix(value, "/api/") {
 					obj[key] = h.publicBase + value
 				}
 			}

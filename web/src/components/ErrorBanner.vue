@@ -11,6 +11,7 @@ import {
   doRender,
   ensureUsableFont,
   openHelpModal,
+  retryRender,
   store,
 } from "../store";
 
@@ -27,6 +28,10 @@ async function pickFont(): Promise<void> {
 async function pickBackground(): Promise<void> {
   await chooseBackground();
   if (store.backgroundPath.trim()) await doRender();
+}
+
+async function retry(): Promise<void> {
+  await retryRender();
 }
 
 function close(): void {
@@ -47,6 +52,9 @@ function close(): void {
       </template>
       <template v-else-if="store.errorKind === 'background'">
         <NButton size="tiny" type="primary" @click="pickBackground()">选择纸张</NButton>
+      </template>
+      <template v-else-if="store.errorKind === 'asset'">
+        <NButton size="tiny" type="primary" :loading="store.rendering" @click="retry()">重试</NButton>
       </template>
       <template v-else>
         <NButton size="tiny" @click="openHelpModal('quickstart')">打开教程</NButton>

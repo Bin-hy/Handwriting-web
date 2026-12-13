@@ -28,6 +28,9 @@ export const APP_VERSION = "0.6.1";
 export const PYTHON_REPO_URL = "https://github.com/bamboostrip/Handwriting-simulator";
 export const RUST_REPO_URL = "https://github.com/bamboostrip/Handwriting-sim-rs";
 
+/** Web 端内置默认字体（钟齐吴嘉睿手写），仅在系统字体列表包含该资源时生效。 */
+const DEFAULT_ASSET_FONT = "asset://font/zhongqi-wujiarui";
+
 const KEY_AUTO_CHECK = "handwritesim_auto_check";
 const KEY_SKIPPED_VERSION = "handwritesim_skipped_version";
 const KEY_THEME_PREFERENCE = "handwritesim_theme_preference";
@@ -530,7 +533,7 @@ export const store = reactive({
 
   // ---- 可恢复的错误（替代只在状态栏里报错）----
   errorBanner: "",
-  errorKind: "" as "" | "font" | "background" | "other",
+  errorKind: "" as "" | "font" | "background" | "asset" | "other",
   errorSource: "" as "" | "render" | "export" | "preset",
 
   // ---- 关于与版本更新 ----
@@ -758,6 +761,14 @@ export async function ensureUsableFont(): Promise<string> {
     if (store.autoFontPath === existing) store.autoFontPath = "";
   }
   if (store.systemFonts.length === 0) await initSystemFonts();
+
+  // Web 端内置字体随页面同源托管：默认直接选中一款，用户可随时在「字迹」里换。
+  // 桌面端的系统字体列表不含 asset:// 路径，因此这里不会影响桌面行为。
+  if (store.systemFonts.some((f) => f.path === DEFAULT_ASSET_FONT)) {
+    store.fontPath = DEFAULT_ASSET_FONT;
+    store.autoFontPath = DEFAULT_ASSET_FONT;
+    return DEFAULT_ASSET_FONT;
+  }
 
   const candidates = ["楷体", "华文楷体", "华文行楷", "楷体_GB2312", "仿宋", "苹方", "微软雅黑", "宋体"];
   for (const name of candidates) {
@@ -1077,7 +1088,9 @@ export function buildParams(): UiParams {
 
 let renderSeq = 0;
 
-function classifyRenderError(message: string): "font" | "background" | "other" {
+function classifyRenderError(message: string): "font" | "background" | "asset" | "other" {
+  // 下载/校验失败先给「重试」：同一资源可能只是网络抖动。
+  if (/下载超时|资源准备失败|资源校验失败|加载资源失败|加载字体失败/.test(message)) return "asset";
   // 角色 / 文字区域的字体、文档后续页背景都不是「换主字体 / 换纸张」能修的
   if ((message.includes("角色") || message.includes("文字区域")) && message.includes("字体")) {
     return "other";
@@ -1112,7 +1125,7 @@ export async function doRender(): Promise<void> {
     }
   } catch (e) {
     if (seq !== renderSeq) return;
-    const message = String(e);
+    const message = e instanceof Error ? e.message : String(e);
     store.status = `渲染失败：${message}`;
     store.errorBanner = message;
     store.errorKind = classifyRenderError(message);
@@ -1229,6 +1242,32 @@ export function resetAutoFit(): void {
   void runAutoFit();
 }
 export const triggerPreview = scheduleRender;
+
+/** 启动早期探测资产清单：失败时给出可恢复的资源错误，而不是被兜底逻辑吞掉。 */
+export async function initAssetManifest(): Promise<boolean> {
+  try {
+    await loadManifest(true);
+    return true;
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    store.errorBanner = `${message}（请检查网络后重试）`;
+    store.errorKind = "asset";
+    store.errorSource = "render";
+    store.status = "资源准备失败，请检查网络后重试";
+    return false;
+  }
+}
+
+/** 资源类错误的重试入口：重新走字体/纸张/版式兜底，再渲染。 */
+export async function retryRender(): Promise<void> {
+  if (!(await initAssetManifest())) return;
+  await initSystemFonts();
+  await ensureUsableFont();
+  await refreshPresets();
+  await ensureUsableBackground();
+  await ensureStarterLayout();
+  await doRender();
+}
 
 export function prevPage(): void {
   if (store.pageIndex > 0) {
