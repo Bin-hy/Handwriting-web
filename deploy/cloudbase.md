@@ -67,7 +67,7 @@ tcb hosting deploy admin-web/dist -e <env-id>
 
 - `/index.html`：不缓存或短缓存（`no-cache`），保证发布后立即生效。
 - `/assets/*`：长缓存（带 hash 文件名，可设 30 天以上）。
-- `/fonts/*`：长缓存（URL 带 `?v=<内容 sha8>`，换字体即换 URL，可设 30 天以上）；字体随前端构建产物一起上传，无需独立 CDN。
+- 字体包已迁至腾讯云 COS + CDN（见 [font-cdn.md](font-cdn.md)），Web 构建产物不再包含 `/fonts/`，此处无需配置字体缓存。
 - 背景图与字体样张由后端 `/api/assets/files/*` 提供，跟随后端缓存策略。
 
 在 CloudBase 控制台的缓存配置中按路径设置；改完发布一次生效。
