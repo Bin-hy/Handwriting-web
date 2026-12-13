@@ -114,12 +114,12 @@ async function pickPaper(): Promise<void> {
     </div>
 
     <div v-if="!hasFont || !hasPaper" class="quick-start-warn">
-      <span v-if="!hasFont">还差一款手写字体：软件不内置商业字体。</span>
+      <span v-if="!hasFont">还差一款手写字体：点「使用推荐字体」就能开始。</span>
       <span v-else>还差一张纸张：选一张信纸或纯白底图就能开始。</span>
       <div class="quick-start-warn-actions">
         <template v-if="!hasFont">
           <NButton size="tiny" type="primary" :loading="busy === 'font'" @click="useSystemFont()">
-            使用系统楷体
+            使用推荐字体
           </NButton>
           <NButton size="tiny" :disabled="busy === 'font'" @click="pickFont()">
             选择字体文件
@@ -131,8 +131,8 @@ async function pickPaper(): Promise<void> {
       </div>
     </div>
     <div v-else-if="autoFont" class="quick-start-font-note">
-      已自动使用系统字体「{{ store.systemFonts.find((f) => f.path === store.fontPath)?.name || store.fontPath }}」，
-      想更像手写可在「字迹」里换成自己的字体。
+      已自动选用「{{ store.systemFonts.find((f) => f.path === store.fontPath)?.name || store.fontPath }}」，
+      想换字迹可在「字迹」里选择其他字体或导入本地字体。
     </div>
     </div>
   </div>

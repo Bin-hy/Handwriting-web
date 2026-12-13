@@ -89,7 +89,7 @@ function onShowChange(show: boolean): void {
       <div class="onboarding-note">
         <span>当前字迹：{{ currentFontLabel() }}</span>
         <span class="onboarding-note-sep">·</span>
-        <span>内置 4 款可免费商用的手写字体与 17 张纸张，之后可随时在「字迹 / 纸张」或精选方案里更换。</span>
+        <span>内置 14 款已授权的手写字体、17 张纸张与 10 套精选方案，之后可随时在「字迹 / 纸张」里更换。</span>
       </div>
 
       <div v-if="busy" class="onboarding-busy">

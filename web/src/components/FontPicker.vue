@@ -164,6 +164,7 @@ async function onPickFile() {
     <AssetGalleryModal
       v-model:show="showGallery"
       kind="font"
+      :current="props.value"
       @select="(path: string) => emit('update:value', path)"
     />
   </div>

@@ -3,26 +3,71 @@ import type { AssetManifest, BackgroundAsset, FontAsset } from "../../generated"
 const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
 const MANIFEST_URL = `${API_BASE}/api/assets/manifest`;
 const CACHE_NAME = "handwrite-assets-v1";
+const IDLE_TIMEOUT_MS = 30_000;
 
 let manifestPromise: Promise<AssetManifest> | null = null;
 const memoryCache = new Map<string, Uint8Array>();
 
+export type AssetProgressEvent = {
+  url: string;
+  label: string;
+  loaded: number;
+  total: number;
+  state: "start" | "progress" | "done" | "error";
+  message?: string;
+};
+
+type AssetProgressListener = (event: AssetProgressEvent) => void;
+const progressListeners = new Set<AssetProgressListener>();
+
+/** 订阅资源下载进度；返回取消订阅函数。 */
+export function subscribeAssetProgress(fn: AssetProgressListener): () => void {
+  progressListeners.add(fn);
+  return () => progressListeners.delete(fn);
+}
+
+export function reportAssetProgress(event: AssetProgressEvent): void {
+  for (const fn of progressListeners) {
+    try {
+      fn(event);
+    } catch {
+      // 单个订阅者异常不影响下载流程。
+    }
+  }
+}
+
 export function loadManifest(force = false): Promise<AssetManifest> {
   if (!manifestPromise || force) {
-    manifestPromise = fetch(MANIFEST_URL, { cache: "no-cache" }).then(async (res) => {
-      if (!res.ok) {
-        throw new Error(`加载资产清单失败：HTTP ${res.status}`);
-      }
-      return (await res.json()) as AssetManifest;
-    });
+    manifestPromise = fetch(MANIFEST_URL, { cache: "no-cache" })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`加载资产清单失败：HTTP ${res.status}`);
+        }
+        return (await res.json()) as AssetManifest;
+      })
+      .catch((err) => {
+        // 失败的 promise 不能缓存，否则网络恢复后的「重试」永远拿旧异常
+        manifestPromise = null;
+        const message = err instanceof Error ? err.message : String(err);
+        throw new Error(
+          message.includes("加载资产清单") ? message : "加载资产清单失败（网络异常）",
+        );
+      });
   }
   return manifestPromise;
 }
 
-export async function fetchAssetBytes(url: string, expectedSha256?: string): Promise<Uint8Array> {
+type FetchOptions = { label?: string };
+
+export async function fetchAssetBytes(
+  url: string,
+  expectedSha256?: string,
+  options: FetchOptions = {},
+): Promise<Uint8Array> {
   const cachedMemory = memoryCache.get(url);
   if (cachedMemory) return cachedMemory;
 
+  const label = options.label ?? url;
   let bytes: Uint8Array | null = null;
   if (typeof caches !== "undefined") {
     try {
@@ -35,9 +80,7 @@ export async function fetchAssetBytes(url: string, expectedSha256?: string): Pro
   }
 
   if (!bytes) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`加载资源失败：${url}（HTTP ${res.status}）`);
-    bytes = new Uint8Array(await res.arrayBuffer());
+    bytes = await fetchStreaming(url, label);
     if (typeof caches !== "undefined") {
       try {
         const cache = await caches.open(CACHE_NAME);
@@ -59,12 +102,79 @@ export async function fetchAssetBytes(url: string, expectedSha256?: string): Pro
   return bytes;
 }
 
+async function fetchStreaming(url: string, label: string): Promise<Uint8Array> {
+  const controller = new AbortController();
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const armIdleTimer = () => {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), IDLE_TIMEOUT_MS);
+  };
+
+  const cleanup = () => {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    idleTimer = undefined;
+  };
+
+  armIdleTimer();
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`加载资源失败：${label}（HTTP ${res.status}）`);
+
+    const total = Number(res.headers.get("Content-Length")) || 0;
+    if (!res.body) {
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      reportAssetProgress({ url, label, loaded: bytes.byteLength, total: bytes.byteLength, state: "progress" });
+      return bytes;
+    }
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    let lastEmit = 0;
+    let lastPercent = -1;
+
+    for (;;) {
+      armIdleTimer();
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+
+      const percent = total > 0 ? Math.floor((loaded / total) * 100) : -1;
+      const now = Date.now();
+      if (now - lastEmit >= 100 || percent !== lastPercent) {
+        lastEmit = now;
+        lastPercent = percent;
+        reportAssetProgress({ url, label, loaded, total, state: "progress" });
+      }
+    }
+
+    const bytes = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    reportAssetProgress({ url, label, loaded, total: total || loaded, state: "progress" });
+    return bytes;
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new Error(`下载超时（${IDLE_TIMEOUT_MS / 1000} 秒无响应）：${label}`);
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.startsWith("加载资源失败")) throw err;
+    throw new Error(`加载资源失败：${label}（网络异常）`);
+  } finally {
+    cleanup();
+  }
+}
+
 export async function fontBytes(font: FontAsset): Promise<Uint8Array> {
-  return fetchAssetBytes(font.fileUrl, font.sha256);
+  return fetchAssetBytes(font.fileUrl, font.sha256, { label: font.name });
 }
 
 export async function backgroundBytes(background: BackgroundAsset): Promise<Uint8Array> {
-  return fetchAssetBytes(background.fileUrl, background.sha256);
+  return fetchAssetBytes(background.fileUrl, background.sha256, { label: background.name });
 }
 
 export function findFont(manifest: AssetManifest, id: string): FontAsset | undefined {

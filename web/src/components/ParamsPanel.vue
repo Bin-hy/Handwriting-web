@@ -195,7 +195,7 @@ function expandRegions(): void {
         </div>
 
         <div v-if="autoFont" class="hint-line setup-note">
-          已自动选用系统字体，想更像手写可在「② 字迹」里换成自己的字体。
+          已自动选用推荐字体，想换字迹可在「② 字迹」里选择内置字体或导入本地字体。
         </div>
         <div v-if="store.presetNotice" class="hint-line setup-note is-warn">
           {{ store.presetNotice }}

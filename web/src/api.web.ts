@@ -12,7 +12,14 @@ import type {
   UiParams,
   UpdateInfo,
 } from "./types";
-import { loadManifest } from "./platform/web/assets";
+import type { AssetManifest } from "./generated";
+import {
+  backgroundBytes,
+  fetchAssetBytes,
+  fontBytes,
+  loadManifest,
+  reportAssetProgress,
+} from "./platform/web/assets";
 import { RenderClient } from "./platform/web/renderClient";
 
 export const assetUrl = (path: string): string => path;
@@ -228,14 +235,41 @@ function pickFile(accept: string): Promise<string | null> {
 }
 
 async function ensureAssets(params: UiParams): Promise<void> {
-  const uris = collectAssetUris(params);
+  const pending = collectAssetUris(params).filter((uri) => !registered.has(uri));
+  if (pending.length === 0) return;
   const renderer = getClient();
-  for (const uri of uris) {
-    if (registered.has(uri)) continue;
-    const bytes = await readBytes(uri);
-    await renderer.putAsset(uri, bytes);
-    registered.add(uri);
+  const manifest = await loadManifest().catch(() => null);
+  for (const uri of pending) {
+    const label = assetLabel(uri, manifest);
+    reportAssetProgress({ url: uri, label, loaded: 0, total: 0, state: "start" });
+    try {
+      const bytes = await readBytes(uri);
+      await renderer.putAsset(uri, bytes);
+      registered.add(uri);
+      reportAssetProgress({ url: uri, label, loaded: bytes.byteLength, total: bytes.byteLength, state: "done" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      reportAssetProgress({ url: uri, label, loaded: 0, total: 0, state: "error", message });
+      throw err;
+    }
   }
+}
+
+function assetLabel(uri: string, manifest: AssetManifest | null): string {
+  if (uri.startsWith("asset://font/")) {
+    const id = uri.slice("asset://font/".length);
+    return manifest?.fonts.find((f) => f.id === id)?.name ?? `字体 ${id}`;
+  }
+  if (uri.startsWith("asset://image/")) {
+    const id = uri.slice("asset://image/".length);
+    return manifest?.backgrounds.find((b) => b.id === id)?.name ?? `背景 ${id}`;
+  }
+  if (uri.startsWith("asset://preset/")) {
+    const id = uri.slice("asset://preset/".length);
+    return manifest?.presets.find((p) => p.id === id)?.name ?? `方案 ${id}`;
+  }
+  if (uri.startsWith("web-file://")) return "本地文件";
+  return uri.split("/").pop() || uri;
 }
 
 function collectAssetUris(params: UiParams): string[] {
@@ -260,7 +294,8 @@ function collectAssetUris(params: UiParams): string[] {
 }
 
 async function readBytes(uri: string): Promise<Uint8Array> {
-  const cached = byteCache.get(uri);
+  const cacheable = !uri.startsWith("asset://preset/");
+  const cached = cacheable ? byteCache.get(uri) : undefined;
   if (cached) return cached;
 
   let bytes: Uint8Array;
@@ -273,27 +308,26 @@ async function readBytes(uri: string): Promise<Uint8Array> {
     const manifest = await loadManifest();
     const font = manifest.fonts.find((f) => f.id === id);
     if (!font) throw new Error("字体不存在");
-    bytes = await fetchBytes(font.fileUrl);
+    bytes = await fontBytes(font);
   } else if (uri.startsWith("asset://image/")) {
     const id = uri.slice("asset://image/".length);
     const manifest = await loadManifest();
     const bg = manifest.backgrounds.find((b) => b.id === id);
     if (!bg) throw new Error("背景不存在");
-    bytes = await fetchBytes(bg.fileUrl);
+    bytes = await backgroundBytes(bg);
   } else if (uri.startsWith("asset://preset/")) {
     const id = uri.slice("asset://preset/".length);
     const manifest = await loadManifest();
     const preset = manifest.presets.find((p) => p.id === id);
     if (!preset) throw new Error("预设不存在");
-    const res = await fetch(preset.url);
+    // 预设 JSON 随版本更新，不能进 CacheStorage（字体/背景才需要长期缓存）。
+    const res = await fetch(preset.url, { cache: "no-cache" });
     if (!res.ok) throw new Error("预设加载失败");
     bytes = new Uint8Array(await res.arrayBuffer());
   } else {
-    const res = await fetch(uri);
-    if (!res.ok) throw new Error(`资源加载失败：${uri}`);
-    bytes = new Uint8Array(await res.arrayBuffer());
+    bytes = await fetchAssetBytes(uri);
   }
-  byteCache.set(uri, bytes);
+  if (cacheable) byteCache.set(uri, bytes);
   return bytes;
 }
 
@@ -305,16 +339,6 @@ async function readText(uri: string): Promise<string> {
   }
   const bytes = await readBytes(uri);
   return new TextDecoder().decode(bytes);
-}
-
-async function fetchBytes(url: string): Promise<Uint8Array> {
-  const cached = byteCache.get(url);
-  if (cached) return cached;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`资源加载失败：${url}`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  byteCache.set(url, bytes);
-  return bytes;
 }
 
 function downloadBlob(blob: Blob, name: string): void {

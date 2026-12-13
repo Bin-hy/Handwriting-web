@@ -4,6 +4,7 @@ import { darkTheme, NButton, NConfigProvider, NDialogProvider, NMessageProvider,
 import type { GlobalThemeOverrides } from "naive-ui";
 import PreviewPane from "./components/PreviewPane.vue";
 import ParamsPanel from "./components/ParamsPanel.vue";
+import AssetDownloadTip from "./components/AssetDownloadTip.vue";
 import AboutModal from "./components/AboutModal.vue";
 import HelpModal from "./components/HelpModal.vue";
 import UpdateModal from "./components/UpdateModal.vue";
@@ -21,6 +22,7 @@ import {
   ensureStarterLayout,
   initSystemFonts,
   initThemeSystem,
+  initAssetManifest,
   isDarkActive,
   loadBgDimensions,
   maybeOpenOnboarding,
@@ -110,6 +112,14 @@ watch(paramSnapshot, () => {
 
 onMounted(async () => {
   initThemeSystem();
+  // 资产清单不可达时（断网 / 服务未起）先给出可重试的资源错误，
+  // 不要继续走兜底，否则最后只剩「未指定背景图片」这种误导性参数错误。
+  const assetsReady = await initAssetManifest();
+  if (!assetsReady) {
+    maybeOpenOnboarding();
+    if (!store.onboardingOpen) void startupCheckUpdate();
+    return;
+  }
   await initSystemFonts();
   // 冷启动兜底：没选字体/纸张时自动挑系统楷体和内置纸张，避免首屏直接报错
   await ensureUsableFont();
@@ -234,6 +244,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
               </span>
             </div>
           </footer>
+          <AssetDownloadTip />
         </div>
 
         <HelpModal />
