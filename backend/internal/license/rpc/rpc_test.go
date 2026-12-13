@@ -87,7 +87,7 @@ func setupAuthServer(t *testing.T, quota *fakeQuota) (*bufconn.Listener, *fakeCl
 		},
 		product: &domain.Product{ID: "prod-1", Code: "handwriting", KeyPrefix: "HW", Status: "active"},
 	}
-	server := NewServer(quota, clients, hasher)
+	server := NewServer(quota, clients, hasher, nil)
 	lis := bufconn.Listen(1024 * 1024)
 	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(server.UnaryAuthInterceptor))
 	server.Register(grpcServer)

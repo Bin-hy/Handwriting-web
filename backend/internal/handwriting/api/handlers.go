@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -19,13 +21,25 @@ import (
 )
 
 type Handlers struct {
-	assets     *assets.Service
-	jobs       *job.Service
-	publicBase string
+	assets      *assets.Service
+	jobs        *job.Service
+	publicBase  string
+	fontCDNBase string
+	fonts       FontManifestProvider
 }
 
-func NewHandlers(assetSvc *assets.Service, jobSvc *job.Service, publicBase string) *Handlers {
-	return &Handlers{assets: assetSvc, jobs: jobSvc, publicBase: strings.TrimRight(publicBase, "/")}
+type FontManifestProvider interface {
+	Get(ctx context.Context) (json.RawMessage, int64, error)
+}
+
+func NewHandlers(assetSvc *assets.Service, jobSvc *job.Service, publicBase, fontCDNBase string, fonts FontManifestProvider) *Handlers {
+	return &Handlers{
+		assets:      assetSvc,
+		jobs:        jobSvc,
+		publicBase:  strings.TrimRight(publicBase, "/"),
+		fontCDNBase: strings.TrimRight(fontCDNBase, "/"),
+		fonts:       fonts,
+	}
 }
 
 type assetResponse struct {

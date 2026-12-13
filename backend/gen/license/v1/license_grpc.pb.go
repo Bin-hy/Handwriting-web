@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	LicenseService_Validate_FullMethodName       = "/license.v1.LicenseService/Validate"
-	LicenseService_Reserve_FullMethodName        = "/license.v1.LicenseService/Reserve"
-	LicenseService_Commit_FullMethodName         = "/license.v1.LicenseService/Commit"
-	LicenseService_Release_FullMethodName        = "/license.v1.LicenseService/Release"
-	LicenseService_GetEntitlement_FullMethodName = "/license.v1.LicenseService/GetEntitlement"
+	LicenseService_Validate_FullMethodName        = "/license.v1.LicenseService/Validate"
+	LicenseService_Reserve_FullMethodName         = "/license.v1.LicenseService/Reserve"
+	LicenseService_Commit_FullMethodName          = "/license.v1.LicenseService/Commit"
+	LicenseService_Release_FullMethodName         = "/license.v1.LicenseService/Release"
+	LicenseService_GetEntitlement_FullMethodName  = "/license.v1.LicenseService/GetEntitlement"
+	LicenseService_GetFontManifest_FullMethodName = "/license.v1.LicenseService/GetFontManifest"
 )
 
 // LicenseServiceClient is the client API for LicenseService service.
@@ -35,6 +36,7 @@ type LicenseServiceClient interface {
 	Commit(ctx context.Context, in *CommitRequest, opts ...grpc.CallOption) (*CommitResponse, error)
 	Release(ctx context.Context, in *ReleaseRequest, opts ...grpc.CallOption) (*ReleaseResponse, error)
 	GetEntitlement(ctx context.Context, in *GetEntitlementRequest, opts ...grpc.CallOption) (*GetEntitlementResponse, error)
+	GetFontManifest(ctx context.Context, in *GetFontManifestRequest, opts ...grpc.CallOption) (*GetFontManifestResponse, error)
 }
 
 type licenseServiceClient struct {
@@ -95,6 +97,16 @@ func (c *licenseServiceClient) GetEntitlement(ctx context.Context, in *GetEntitl
 	return out, nil
 }
 
+func (c *licenseServiceClient) GetFontManifest(ctx context.Context, in *GetFontManifestRequest, opts ...grpc.CallOption) (*GetFontManifestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFontManifestResponse)
+	err := c.cc.Invoke(ctx, LicenseService_GetFontManifest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LicenseServiceServer is the server API for LicenseService service.
 // All implementations must embed UnimplementedLicenseServiceServer
 // for forward compatibility.
@@ -104,6 +116,7 @@ type LicenseServiceServer interface {
 	Commit(context.Context, *CommitRequest) (*CommitResponse, error)
 	Release(context.Context, *ReleaseRequest) (*ReleaseResponse, error)
 	GetEntitlement(context.Context, *GetEntitlementRequest) (*GetEntitlementResponse, error)
+	GetFontManifest(context.Context, *GetFontManifestRequest) (*GetFontManifestResponse, error)
 	mustEmbedUnimplementedLicenseServiceServer()
 }
 
@@ -128,6 +141,9 @@ func (UnimplementedLicenseServiceServer) Release(context.Context, *ReleaseReques
 }
 func (UnimplementedLicenseServiceServer) GetEntitlement(context.Context, *GetEntitlementRequest) (*GetEntitlementResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetEntitlement not implemented")
+}
+func (UnimplementedLicenseServiceServer) GetFontManifest(context.Context, *GetFontManifestRequest) (*GetFontManifestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetFontManifest not implemented")
 }
 func (UnimplementedLicenseServiceServer) mustEmbedUnimplementedLicenseServiceServer() {}
 func (UnimplementedLicenseServiceServer) testEmbeddedByValue()                        {}
@@ -240,6 +256,24 @@ func _LicenseService_GetEntitlement_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LicenseService_GetFontManifest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFontManifestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LicenseServiceServer).GetFontManifest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LicenseService_GetFontManifest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LicenseServiceServer).GetFontManifest(ctx, req.(*GetFontManifestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LicenseService_ServiceDesc is the grpc.ServiceDesc for LicenseService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -266,6 +300,10 @@ var LicenseService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetEntitlement",
 			Handler:    _LicenseService_GetEntitlement_Handler,
+		},
+		{
+			MethodName: "GetFontManifest",
+			Handler:    _LicenseService_GetFontManifest_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

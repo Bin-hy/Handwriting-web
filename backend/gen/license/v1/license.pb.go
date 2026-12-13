@@ -605,6 +605,234 @@ func (x *GetEntitlementResponse) GetDailyPagesUsed() int64 {
 	return 0
 }
 
+type FontAsset struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Tags          []string               `protobuf:"bytes,3,rep,name=tags,proto3" json:"tags,omitempty"`
+	Family        string                 `protobuf:"bytes,4,opt,name=family,proto3" json:"family,omitempty"`
+	FileUrl       string                 `protobuf:"bytes,5,opt,name=file_url,json=fileUrl,proto3" json:"file_url,omitempty"`
+	PreviewUrl    string                 `protobuf:"bytes,6,opt,name=preview_url,json=previewUrl,proto3" json:"preview_url,omitempty"`
+	Sha256        string                 `protobuf:"bytes,7,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Size          int64                  `protobuf:"varint,8,opt,name=size,proto3" json:"size,omitempty"`
+	LicenseName   string                 `protobuf:"bytes,9,opt,name=license_name,json=licenseName,proto3" json:"license_name,omitempty"`
+	LicenseUrl    string                 `protobuf:"bytes,10,opt,name=license_url,json=licenseUrl,proto3" json:"license_url,omitempty"`
+	LicenseSpdx   string                 `protobuf:"bytes,11,opt,name=license_spdx,json=licenseSpdx,proto3" json:"license_spdx,omitempty"`
+	Builtin       bool                   `protobuf:"varint,12,opt,name=builtin,proto3" json:"builtin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FontAsset) Reset() {
+	*x = FontAsset{}
+	mi := &file_license_v1_license_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FontAsset) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FontAsset) ProtoMessage() {}
+
+func (x *FontAsset) ProtoReflect() protoreflect.Message {
+	mi := &file_license_v1_license_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FontAsset.ProtoReflect.Descriptor instead.
+func (*FontAsset) Descriptor() ([]byte, []int) {
+	return file_license_v1_license_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *FontAsset) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *FontAsset) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FontAsset) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *FontAsset) GetFamily() string {
+	if x != nil {
+		return x.Family
+	}
+	return ""
+}
+
+func (x *FontAsset) GetFileUrl() string {
+	if x != nil {
+		return x.FileUrl
+	}
+	return ""
+}
+
+func (x *FontAsset) GetPreviewUrl() string {
+	if x != nil {
+		return x.PreviewUrl
+	}
+	return ""
+}
+
+func (x *FontAsset) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *FontAsset) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *FontAsset) GetLicenseName() string {
+	if x != nil {
+		return x.LicenseName
+	}
+	return ""
+}
+
+func (x *FontAsset) GetLicenseUrl() string {
+	if x != nil {
+		return x.LicenseUrl
+	}
+	return ""
+}
+
+func (x *FontAsset) GetLicenseSpdx() string {
+	if x != nil {
+		return x.LicenseSpdx
+	}
+	return ""
+}
+
+func (x *FontAsset) GetBuiltin() bool {
+	if x != nil {
+		return x.Builtin
+	}
+	return false
+}
+
+type GetFontManifestRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProductId     string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFontManifestRequest) Reset() {
+	*x = GetFontManifestRequest{}
+	mi := &file_license_v1_license_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFontManifestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFontManifestRequest) ProtoMessage() {}
+
+func (x *GetFontManifestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_license_v1_license_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFontManifestRequest.ProtoReflect.Descriptor instead.
+func (*GetFontManifestRequest) Descriptor() ([]byte, []int) {
+	return file_license_v1_license_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetFontManifestRequest) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+type GetFontManifestResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Fonts         []*FontAsset           `protobuf:"bytes,1,rep,name=fonts,proto3" json:"fonts,omitempty"`
+	Version       int64                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFontManifestResponse) Reset() {
+	*x = GetFontManifestResponse{}
+	mi := &file_license_v1_license_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFontManifestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFontManifestResponse) ProtoMessage() {}
+
+func (x *GetFontManifestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_license_v1_license_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFontManifestResponse.ProtoReflect.Descriptor instead.
+func (*GetFontManifestResponse) Descriptor() ([]byte, []int) {
+	return file_license_v1_license_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetFontManifestResponse) GetFonts() []*FontAsset {
+	if x != nil {
+		return x.Fonts
+	}
+	return nil
+}
+
+func (x *GetFontManifestResponse) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
 var File_license_v1_license_proto protoreflect.FileDescriptor
 
 const file_license_v1_license_proto_rawDesc = "" +
@@ -659,13 +887,36 @@ const file_license_v1_license_proto_rawDesc = "" +
 	"\x12daily_exports_used\x18\x04 \x01(\x03R\x10dailyExportsUsed\x12(\n" +
 	"\x10daily_pages_used\x18\x05 \x01(\x03R\x0edailyPagesUsedB\x11\n" +
 	"\x0f_remaining_usesB\r\n" +
-	"\v_expires_at2\xf9\x02\n" +
+	"\v_expires_at\"\xc4\x02\n" +
+	"\tFontAsset\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04tags\x18\x03 \x03(\tR\x04tags\x12\x16\n" +
+	"\x06family\x18\x04 \x01(\tR\x06family\x12\x19\n" +
+	"\bfile_url\x18\x05 \x01(\tR\afileUrl\x12\x1f\n" +
+	"\vpreview_url\x18\x06 \x01(\tR\n" +
+	"previewUrl\x12\x16\n" +
+	"\x06sha256\x18\a \x01(\tR\x06sha256\x12\x12\n" +
+	"\x04size\x18\b \x01(\x03R\x04size\x12!\n" +
+	"\flicense_name\x18\t \x01(\tR\vlicenseName\x12\x1f\n" +
+	"\vlicense_url\x18\n" +
+	" \x01(\tR\n" +
+	"licenseUrl\x12!\n" +
+	"\flicense_spdx\x18\v \x01(\tR\vlicenseSpdx\x12\x18\n" +
+	"\abuiltin\x18\f \x01(\bR\abuiltin\"7\n" +
+	"\x16GetFontManifestRequest\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\"`\n" +
+	"\x17GetFontManifestResponse\x12+\n" +
+	"\x05fonts\x18\x01 \x03(\v2\x15.license.v1.FontAssetR\x05fonts\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion2\xd5\x03\n" +
 	"\x0eLicenseService\x12E\n" +
 	"\bValidate\x12\x1b.license.v1.ValidateRequest\x1a\x1c.license.v1.ValidateResponse\x12B\n" +
 	"\aReserve\x12\x1a.license.v1.ReserveRequest\x1a\x1b.license.v1.ReserveResponse\x12?\n" +
 	"\x06Commit\x12\x19.license.v1.CommitRequest\x1a\x1a.license.v1.CommitResponse\x12B\n" +
 	"\aRelease\x12\x1a.license.v1.ReleaseRequest\x1a\x1b.license.v1.ReleaseResponse\x12W\n" +
-	"\x0eGetEntitlement\x12!.license.v1.GetEntitlementRequest\x1a\".license.v1.GetEntitlementResponseB2Z0handwriting/web/backend/gen/license/v1;licensev1b\x06proto3"
+	"\x0eGetEntitlement\x12!.license.v1.GetEntitlementRequest\x1a\".license.v1.GetEntitlementResponse\x12Z\n" +
+	"\x0fGetFontManifest\x12\".license.v1.GetFontManifestRequest\x1a#.license.v1.GetFontManifestResponseB2Z0handwriting/web/backend/gen/license/v1;licensev1b\x06proto3"
 
 var (
 	file_license_v1_license_proto_rawDescOnce sync.Once
@@ -679,35 +930,41 @@ func file_license_v1_license_proto_rawDescGZIP() []byte {
 	return file_license_v1_license_proto_rawDescData
 }
 
-var file_license_v1_license_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_license_v1_license_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_license_v1_license_proto_goTypes = []any{
-	(*ValidateRequest)(nil),        // 0: license.v1.ValidateRequest
-	(*ValidateResponse)(nil),       // 1: license.v1.ValidateResponse
-	(*ReserveRequest)(nil),         // 2: license.v1.ReserveRequest
-	(*ReserveResponse)(nil),        // 3: license.v1.ReserveResponse
-	(*CommitRequest)(nil),          // 4: license.v1.CommitRequest
-	(*CommitResponse)(nil),         // 5: license.v1.CommitResponse
-	(*ReleaseRequest)(nil),         // 6: license.v1.ReleaseRequest
-	(*ReleaseResponse)(nil),        // 7: license.v1.ReleaseResponse
-	(*GetEntitlementRequest)(nil),  // 8: license.v1.GetEntitlementRequest
-	(*GetEntitlementResponse)(nil), // 9: license.v1.GetEntitlementResponse
+	(*ValidateRequest)(nil),         // 0: license.v1.ValidateRequest
+	(*ValidateResponse)(nil),        // 1: license.v1.ValidateResponse
+	(*ReserveRequest)(nil),          // 2: license.v1.ReserveRequest
+	(*ReserveResponse)(nil),         // 3: license.v1.ReserveResponse
+	(*CommitRequest)(nil),           // 4: license.v1.CommitRequest
+	(*CommitResponse)(nil),          // 5: license.v1.CommitResponse
+	(*ReleaseRequest)(nil),          // 6: license.v1.ReleaseRequest
+	(*ReleaseResponse)(nil),         // 7: license.v1.ReleaseResponse
+	(*GetEntitlementRequest)(nil),   // 8: license.v1.GetEntitlementRequest
+	(*GetEntitlementResponse)(nil),  // 9: license.v1.GetEntitlementResponse
+	(*FontAsset)(nil),               // 10: license.v1.FontAsset
+	(*GetFontManifestRequest)(nil),  // 11: license.v1.GetFontManifestRequest
+	(*GetFontManifestResponse)(nil), // 12: license.v1.GetFontManifestResponse
 }
 var file_license_v1_license_proto_depIdxs = []int32{
-	0, // 0: license.v1.LicenseService.Validate:input_type -> license.v1.ValidateRequest
-	2, // 1: license.v1.LicenseService.Reserve:input_type -> license.v1.ReserveRequest
-	4, // 2: license.v1.LicenseService.Commit:input_type -> license.v1.CommitRequest
-	6, // 3: license.v1.LicenseService.Release:input_type -> license.v1.ReleaseRequest
-	8, // 4: license.v1.LicenseService.GetEntitlement:input_type -> license.v1.GetEntitlementRequest
-	1, // 5: license.v1.LicenseService.Validate:output_type -> license.v1.ValidateResponse
-	3, // 6: license.v1.LicenseService.Reserve:output_type -> license.v1.ReserveResponse
-	5, // 7: license.v1.LicenseService.Commit:output_type -> license.v1.CommitResponse
-	7, // 8: license.v1.LicenseService.Release:output_type -> license.v1.ReleaseResponse
-	9, // 9: license.v1.LicenseService.GetEntitlement:output_type -> license.v1.GetEntitlementResponse
-	5, // [5:10] is the sub-list for method output_type
-	0, // [0:5] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	10, // 0: license.v1.GetFontManifestResponse.fonts:type_name -> license.v1.FontAsset
+	0,  // 1: license.v1.LicenseService.Validate:input_type -> license.v1.ValidateRequest
+	2,  // 2: license.v1.LicenseService.Reserve:input_type -> license.v1.ReserveRequest
+	4,  // 3: license.v1.LicenseService.Commit:input_type -> license.v1.CommitRequest
+	6,  // 4: license.v1.LicenseService.Release:input_type -> license.v1.ReleaseRequest
+	8,  // 5: license.v1.LicenseService.GetEntitlement:input_type -> license.v1.GetEntitlementRequest
+	11, // 6: license.v1.LicenseService.GetFontManifest:input_type -> license.v1.GetFontManifestRequest
+	1,  // 7: license.v1.LicenseService.Validate:output_type -> license.v1.ValidateResponse
+	3,  // 8: license.v1.LicenseService.Reserve:output_type -> license.v1.ReserveResponse
+	5,  // 9: license.v1.LicenseService.Commit:output_type -> license.v1.CommitResponse
+	7,  // 10: license.v1.LicenseService.Release:output_type -> license.v1.ReleaseResponse
+	9,  // 11: license.v1.LicenseService.GetEntitlement:output_type -> license.v1.GetEntitlementResponse
+	12, // 12: license.v1.LicenseService.GetFontManifest:output_type -> license.v1.GetFontManifestResponse
+	7,  // [7:13] is the sub-list for method output_type
+	1,  // [1:7] is the sub-list for method input_type
+	1,  // [1:1] is the sub-list for extension type_name
+	1,  // [1:1] is the sub-list for extension extendee
+	0,  // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_license_v1_license_proto_init() }
@@ -724,7 +981,7 @@ func file_license_v1_license_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_license_v1_license_proto_rawDesc), len(file_license_v1_license_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

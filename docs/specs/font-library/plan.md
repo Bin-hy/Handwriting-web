@@ -2,20 +2,21 @@
 
 > 基于已批准的 [spec.md](spec.md)。技术栈：Vue 3 + Naive UI（Web）、Go 1.23（API）、Rust/WASM（预览渲染）。
 > 2026-12-13 调整：字体文件改为随 Web 前端静态资源内嵌部署，不引入 OSS/CDN/环境变量。
+> 2026-12-13 二调：Cloudflare Pages 单文件上限 25 MiB 无法容纳 26.8 MiB 芊柔体，字体包改为腾讯云 COS + CDN 分发；Web 构建不再包含字体，清单保留 `/fonts/` 相对路径，由 Go API 按 `FONT_CDN_BASE` 重写为绝对 URL。
 
 ## 1. 架构概览
 
 | 组件 | 职责 | 本期改动 |
 |---|---|---|
-| 字体分发（Web 静态） | 10 款字体随前端构建产物部署，同源 `/fonts/` 按需下载 | 新增 `web/public/fonts/` 约 100MB |
+| 字体分发（COS + CDN） | 10 款字体上传 COS，经 CDN 域名按需下载；Referer 白名单 + IP 限频 + 流量封顶 | 本地 `web-assets/fonts/`（不入库）+ `deploy/font-cdn.md` |
 | 内容打包（builtin pack） | 字体清单、样张图、精选方案 JSON | manifest +10 字体 +10 方案；新增 14 张样张图 |
-| Go API | 下发 manifest；只把 `/api/` 前缀重写为 `PUBLIC_API_BASE` | 重写规则收紧，`/fonts/` 原样透传 |
+| Go API | 下发 manifest；`/api/` → `PUBLIC_API_BASE`，`/fonts/` → `FONT_CDN_BASE`（未配置则透传） | 新增 `FONT_CDN_BASE` 重写 |
 | Web 素材库 | 字体卡片用样张图；字体按需下载（进度/超时/校验） | 去掉 FontFace 全量加载；加下载态 |
 | Web 默认字体 | 无字体时用 04 吴嘉睿 | 兜底逻辑加显式默认项 |
 | Web 精选方案 | 首页 4 个推荐位 + 「全部方案」弹窗（18 套） | PresetStrip 入口 + 素材库新增 preset 模式 |
 | 内容工具 | 样张生成、清单校验 | 新增 `scripts/fonts/gen-previews.swift`、`scripts/fonts/verify.py` |
 
-数据流（选字体）：素材库卡片显示 `previewUrl` 小图 → 用户点选 → `asset://font/<id>` 写入参数 → 渲染前 `ensureAssets` 查 manifest → 同源 URL 带进度下载（`/fonts/...`）→ SHA-256 校验 → 入 CacheStorage/内存 → 交给 WASM。
+数据流（选字体）：素材库卡片显示 `previewUrl` 小图 → 用户点选 → `asset://font/<id>` 写入参数 → 渲染前 `ensureAssets` 查 manifest → CDN 绝对 URL 带进度下载（`FONT_CDN_BASE + /fonts/...`）→ SHA-256 校验 → 入 CacheStorage/内存 → 交给 WASM。
 
 ## 2. 核心数据结构
 

@@ -22,6 +22,10 @@ func validLicenseEnv() map[string]string {
 		"KEY_KEK":              base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		"ADMIN_SESSION_SECRET": "session",
 		"CSRF_SECRET":          "csrf",
+		"COS_REGION":           "ap-guangzhou",
+		"COS_BUCKET":           "handwriting-fonts-1250000000",
+		"COS_SECRET_ID":        "cos-id",
+		"COS_SECRET_KEY":       "cos-key",
 	}
 }
 

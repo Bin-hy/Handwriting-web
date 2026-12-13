@@ -19,6 +19,12 @@ const router = createRouter({
         { path: 'templates', name: 'templates', component: () => import('@/views/TemplatesView.vue') },
         { path: 'batches', name: 'batches', component: () => import('@/views/BatchesView.vue') },
         { path: 'keys', name: 'keys', component: () => import('@/views/KeysView.vue') },
+        {
+          path: 'fonts',
+          name: 'fonts',
+          component: () => import('@/views/FontsView.vue'),
+          meta: { permission: 'asset.manage' },
+        },
         { path: 'card-pool', name: 'card-pool', component: () => import('@/views/CardPoolView.vue') },
         { path: 'orders', name: 'orders', component: () => import('@/views/OrdersView.vue') },
         { path: 'audit', name: 'audit', component: () => import('@/views/AuditView.vue') },
@@ -38,6 +44,10 @@ router.beforeEach(async (to) => {
   await session.bootstrap()
   if (!session.admin) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  const permission = to.meta.permission as string | undefined
+  if (permission && !session.hasPermission(permission)) {
+    return { name: 'dashboard' }
   }
   return true
 })

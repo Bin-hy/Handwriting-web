@@ -29,10 +29,11 @@ type Server struct {
 	quota   Quota
 	clients ClientStore
 	hasher  *crypto.Hasher
+	fonts   FontManifestStore
 }
 
-func NewServer(quota Quota, clients ClientStore, hasher *crypto.Hasher) *Server {
-	return &Server{quota: quota, clients: clients, hasher: hasher}
+func NewServer(quota Quota, clients ClientStore, hasher *crypto.Hasher, fonts FontManifestStore) *Server {
+	return &Server{quota: quota, clients: clients, hasher: hasher, fonts: fonts}
 }
 
 func (s *Server) Register(g *grpc.Server) {

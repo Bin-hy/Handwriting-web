@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"handwriting/web/backend/internal/license/domain"
+	"handwriting/web/backend/internal/license/fontcat"
 	"handwriting/web/backend/internal/license/service"
 	"handwriting/web/backend/internal/license/store"
 	keycrypto "handwriting/web/backend/internal/platform/crypto"
@@ -20,20 +21,24 @@ import (
 )
 
 type Handlers struct {
-	store        *store.Store
-	batch        *service.BatchService
-	hasher       *keycrypto.Hasher
-	rdb          *goredis.Client
-	jobStream    string
-	resultStream string
-	renderGroup  string
-	now          func() time.Time
+	store         *store.Store
+	batch         *service.BatchService
+	hasher        *keycrypto.Hasher
+	rdb           *goredis.Client
+	jobStream     string
+	resultStream  string
+	renderGroup   string
+	fonts         *service.FontService
+	fontObjects   fontcat.FontStore
+	publicAPIBase string
+	now           func() time.Time
 }
 
-func NewHandlers(st *store.Store, batch *service.BatchService, hasher *keycrypto.Hasher, rdb *goredis.Client, jobStream, resultStream, renderGroup string) *Handlers {
+func NewHandlers(st *store.Store, batch *service.BatchService, hasher *keycrypto.Hasher, rdb *goredis.Client, jobStream, resultStream, renderGroup string, fonts *service.FontService, fontObjects fontcat.FontStore, publicAPIBase string) *Handlers {
 	return &Handlers{
 		store: st, batch: batch, hasher: hasher, rdb: rdb,
 		jobStream: jobStream, resultStream: resultStream, renderGroup: renderGroup,
+		fonts: fonts, fontObjects: fontObjects, publicAPIBase: publicAPIBase,
 		now: func() time.Time { return time.Now().UTC() },
 	}
 }

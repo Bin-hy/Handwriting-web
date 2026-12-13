@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { h, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   NButton,
   NDataTable,
   NDrawer,
   NDrawerContent,
+  NInput,
   NTag,
   useMessage,
   type DataTableColumns,
@@ -16,10 +18,12 @@ import type { AuditLog, ListResponse } from '@/types'
 
 const message = useMessage()
 const catalog = useCatalog()
+const route = useRoute()
 const rows = ref<AuditLog[]>([])
 const loading = ref(false)
 const showDetail = ref(false)
 const detail = ref<AuditLog | null>(null)
+const targetId = ref(typeof route.query.target_id === 'string' ? route.query.target_id : '')
 
 const columns: DataTableColumns<AuditLog> = [
   { title: '动作', key: 'action', width: 190, render: (r) => h('span', { class: 'mono' }, r.action) },
@@ -42,11 +46,15 @@ const columns: DataTableColumns<AuditLog> = [
 ]
 
 async function load() {
-  const productId = catalog.currentProduct?.id
-  if (!productId) return
+  const target = targetId.value.trim()
+  const productId = catalog.currentProduct?.id ?? ''
+  if (!target && !productId) return
+  const params = new URLSearchParams({ limit: '100' })
+  if (target) params.set('target_id', target)
+  else params.set('product_id', productId)
   loading.value = true
   try {
-    const res = await api<ListResponse<AuditLog>>(`/audit?product_id=${encodeURIComponent(productId)}&limit=100`)
+    const res = await api<ListResponse<AuditLog>>(`/audit?${params.toString()}`)
     rows.value = res.items
   } catch (err) {
     message.error(errorMessage(err))
@@ -68,8 +76,23 @@ watch(() => catalog.currentProduct?.id, load, { immediate: true })
     <div class="page-head">
       <div>
         <h1>核销与审计</h1>
-        <p>管理员操作与敏感变更的完整记录。</p>
+        <p>管理员操作与敏感变更的完整记录；也可按对象 ID（如字体 ID）直接检索。</p>
       </div>
+    </div>
+    <div class="toolbar">
+      <n-input
+        v-model:value="targetId"
+        size="small"
+        clearable
+        placeholder="按对象 ID 查（如字体 ID）"
+        style="width: 260px"
+        @keyup.enter="load"
+      />
+      <n-button size="small" @click="load">查询</n-button>
+      <div class="spacer" />
+      <span class="muted" style="font-size: 12px">
+        {{ targetId.trim() ? `对象：${targetId.trim()}` : '按当前产品筛选' }}
+      </span>
     </div>
     <div class="panel">
       <n-data-table :columns="columns" :data="rows" :loading="loading" :bordered="false" size="small" :pagination="{ pageSize: 20 }" />

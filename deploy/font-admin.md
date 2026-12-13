@@ -1,0 +1,118 @@
+# 字体素材管理（管理端）
+
+字体包不再手动传 COS、改清单。管理端「密钥 → 字体素材」页面完成上传、预览、发布与下线；公共清单由 `handwriting-api` 从授权服务拉取并缓存。
+
+## 1. 数据与对象路径
+
+| 内容 | 路径 | 说明 |
+|------|------|------|
+| 待上传字体 | `pending/<font-id>/<sha8>/<file>.ttf\|otf` | 浏览器直传，未登记前不对外可见 |
+| 已发布字体 | `fonts/<font-id>/<file>.ttf\|otf` | 发布时从 pending 复制，URL 带 `?v=<sha8>` |
+| 已发布预览 | `fonts/<font-id>/preview.png` | 1120×280 样张，发布时同上复制 |
+| 内置字体 | 不进入 COS | 文件仍由 `handwriting-api` 内置资源提供，只读 |
+
+数据库：`license` 库 `font_assets` 表（迁移 `backend/migrations/license/0003_font_assets.sql`）。
+
+权限：`asset.manage`（super_admin / operator 默认拥有）。列表与写接口均需该权限；前端菜单按权限显隐。
+
+## 2. 环境变量
+
+`license-service`：
+
+```ini
+COS_REGION=ap-guangzhou
+COS_BUCKET=handwriting-fonts-1250000000
+COS_SECRET_ID=<子账号 SecretId>
+COS_SECRET_KEY=<子账号 SecretKey>
+COS_PRESIGN_TTL_SECONDS=900
+PUBLIC_API_BASE=https://hw-api.gataccay.com
+```
+
+`handwriting-api`：
+
+```ini
+PUBLIC_API_BASE=https://hw-api.gataccay.com
+FONT_CDN_BASE=https://hw-cdn.gataccay.com
+FONT_MANIFEST_REFRESH_SECONDS=60
+```
+
+- `COS_*` 只给 license-service；浏览器永远拿不到密钥，只拿到单对象、短时效的预签名 PUT 地址。
+- `FONT_MANIFEST_REFRESH_SECONDS` 是公共清单缓存 TTL，管理端发布/下线最迟该时长生效。
+- CDN、Referer 白名单、限频与流量封顶见 `deploy/font-cdn.md`。
+
+## 3. COS 配置
+
+1. **桶权限**：私有读，禁止匿名访问；CDN 通过回源鉴权读取。
+2. **CORS（必须）**：管理端浏览器要向桶发 `PUT`（直传）并读取预签名预览图。在「安全管理 → 跨域访问 CORS」添加：
+
+   | 项 | 值 |
+   |----|----|
+   | 来源 Origin | `https://hw-admin.gataccay.com`、`http://localhost:5173`（本地联调，可移除） |
+   | 允许 Methods | `PUT`、`HEAD`、`GET` |
+   | 允许 Headers | `*`（至少 `Content-Type`；预签名地址签名了 Content-Type） |
+   | 暴露 Headers | `ETag` |
+   | 超时 Max-Age | `600` |
+
+   浏览器上传 `.ttf` 会以 `Content-Type: font/ttf`（`.otf` 为 `font/otf`）发起跨域 PUT，触发预检 `OPTIONS`；CORS 未配置时表现为上传进度开始即失败。
+3. **子账号**：只授予该桶 `pending/*`、`fonts/*` 的读写与列举（HEAD），不授予桶管理权限。
+4. **CDN**：缓存键必须包含查询参数，保证 `?v=<sha8>` 变化后立即换键；`pending/` 无需、也不应暴露 CDN 路径。
+
+## 4. 首次迁移
+
+1. 执行数据库迁移（按现有发布流程执行 `backend/migrations/license/0003_font_assets.sql`）。
+2. 导入现有 14 款字体：
+
+   ```bash
+   cd backend
+   go run ./cmd/font-seed --dry-run   # 只打印 14 条记录，不写库
+   go run ./cmd/font-seed             # 上传内置预览到 COS 并写入 font_assets
+   ```
+
+   - 托管 10 款写入「已发布」，沿用现有文件 URL 与 SHA；脚本会 HEAD 校验 COS 中字体对象大小，缺失会报错。
+   - 内置 4 款写入「内置」，文件与 SHA 来自内置清单，无 COS 对象。
+   - 已存在的 ID 会跳过，脚本可重复执行。
+   - 无 COS 权限时可用 `--skip-object-check` 仅导入数据库记录。
+3. 部署后访问管理端「字体素材」，应看到 14 款；公共清单与现网一致（14 款字体、18 套方案）。
+
+## 5. 运营流程
+
+1. **新建字体**：填名称、字体族、标签（至少 1 个）、授权说明 → 创建草稿，得到不可变 ID。
+2. **上传文件**：浏览器计算 SHA-256 → 申请预签名地址 → 直传 COS（显示进度，可取消/重试）→ 服务端 HEAD 校验存在、大小与 SHA。中断后在同一弹窗重试即可。
+3. **生成预览**：浏览器用所选字体渲染固定样句（「永字八法 春夏秋冬」「Aa 123 期末复习」），确认后上传 PNG。可重新生成。
+4. **发布**：校验元数据、文件、预览齐全后把 pending 对象复制到 `fonts/<id>/`，状态变「已发布」，公共清单 60 秒内包含该字体。
+5. **下线**：从公共清单移除，COS 文件保留；若被精选方案引用会拒绝并列出引用方案。重新发布沿用已存文件。
+6. **删除**：仅草稿可删，同时清理 COS 中该草稿的字体与预览对象；已发布/已下线/内置不可删。
+7. **内置字体**：可编辑名称/标签/授权并上下架，文件不可替换。
+
+所有写操作写审计日志（动作 `font.create/update/upload.complete/publish/unpublish/delete`，对象 `font:<id>`），可在「核销与审计」按字体 ID 查询。
+
+## 6. 验证
+
+```bash
+# 发布后 60 秒内，公共清单应包含新字体，URL 指向 CDN 且带 ?v=
+curl -s https://hw-api.gataccay.com/api/assets/manifest \
+  | python3 -c "import sys,json; [print(f['id'], f['fileUrl']) for f in json.load(sys.stdin)['fonts']]"
+
+# 确认缓存键存在（Redis）
+redis-cli GET assets:fonts:manifest:v1 | head -c 200
+```
+
+发布/下线后如果清单未变：等待 `FONT_MANIFEST_REFRESH_SECONDS`，或删除 `assets:fonts:manifest:v1` 让下次请求立即回源；`assets:fonts:manifest:v1:lastgood` 是最近一次成功发布的兜底缓存，不要手动删除。
+
+## 7. 故障处理
+
+| 现象 | 原因与处理 |
+|------|------------|
+| 上传提示「该字体已有进行中的上传」 | 同一字体 20 分钟内只允许一个上传任务；等待锁过期，或确认上次上传已完成 |
+| 上传完成校验失败（大小/SHA 不符） | 文件在传输中被改写或选错文件；重新选择并上传 |
+| 发布提示缺少文件/预览 | 先完成上传与预览步骤；已发布字体需先下线再替换文件 |
+| 下线提示被精选方案引用 | 按提示先调整方案或保留该字体，不能强制下线 |
+| 公共清单未更新 | 检查 license-service 与 DB 是否正常、`FONT_MANIFEST_REFRESH_SECONDS` 配置，以及 Redis 中 lastgood 是否被错误清空 |
+| 管理服务/数据库故障 | `handwriting-api` 继续返回最近一次成功发布的清单（`lastgood`），不会返回空清单或 5xx |
+| 浏览器仍加载旧字体 | 确认 CDN 缓存键包含查询参数；新发布应产生新的 `?v=<sha8>` |
+
+## 8. 安全约束
+
+- 预签名地址有效期 ≤15 分钟，只允许写单个 pending 对象；服务端强制校验扩展名、MIME、大小（字体 ≤50MB、预览 ≤1MB）与 SHA-256。
+- `COS_SECRET_*` 只配置在服务端，禁止写入前端构建变量或提交仓库。
+- CDN 上的字体必须持有 Web 嵌入/再分发授权；未确认授权的字体不得发布。

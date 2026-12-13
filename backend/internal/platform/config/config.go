@@ -33,13 +33,21 @@ type Config struct {
 	S3SecretKey string
 	S3UseSSL    bool
 
+	COSRegion        string
+	COSBucket        string
+	COSSecretID      string
+	COSSecretKey     string
+	COSPresignTTLSec int
+
 	LicenseGRPCListenAddr string
 	LicenseGRPCAddr       string
 	LicenseClientID       string
 	LicenseClientSecret   string
 
-	ProductID     string
-	PublicAPIBase string
+	ProductID              string
+	PublicAPIBase          string
+	FontCDNBase            string
+	FontManifestRefreshSec int
 
 	KeyHashPepper             string
 	KeyKEK                    []byte
@@ -175,6 +183,13 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		optionalHours("ADMIN_SESSION_TTL_HOURS", 8*time.Hour, &cfg.AdminSessionTTL)
 		optional("ADMIN_BOOTSTRAP_USERNAME", "", &cfg.AdminBootstrapUsername)
 		optional("ADMIN_BOOTSTRAP_PASSWORD", "", &cfg.AdminBootstrapPassword)
+		required("COS_REGION", &cfg.COSRegion)
+		required("COS_BUCKET", &cfg.COSBucket)
+		required("COS_SECRET_ID", &cfg.COSSecretID)
+		required("COS_SECRET_KEY", &cfg.COSSecretKey)
+		optionalInt("COS_PRESIGN_TTL_SECONDS", 900, &cfg.COSPresignTTLSec)
+		optional("PUBLIC_API_BASE", "", &cfg.PublicAPIBase)
+		optional("FONT_CDN_BASE", "", &cfg.FontCDNBase)
 	case RoleHandwriting:
 		required("HANDWRITING_DB_DSN", &cfg.HandwritingDBDSN)
 		required("LICENSE_GRPC_ADDR", &cfg.LicenseGRPCAddr)
@@ -182,6 +197,8 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		required("LICENSE_CLIENT_SECRET", &cfg.LicenseClientSecret)
 		required("PRODUCT_ID", &cfg.ProductID)
 		optional("PUBLIC_API_BASE", "", &cfg.PublicAPIBase)
+		optional("FONT_CDN_BASE", "", &cfg.FontCDNBase)
+		optionalInt("FONT_MANIFEST_REFRESH_SECONDS", 60, &cfg.FontManifestRefreshSec)
 		required("S3_ENDPOINT", &cfg.S3Endpoint)
 		required("S3_BUCKET", &cfg.S3Bucket)
 		required("S3_ACCESS_KEY", &cfg.S3AccessKey)
@@ -244,12 +261,19 @@ func DefaultForTest() *Config {
 		S3Bucket:                  "handwriting-private",
 		S3AccessKey:               "minio",
 		S3SecretKey:               "minio-secret",
+		COSRegion:                 "ap-guangzhou",
+		COSBucket:                 "handwriting-fonts-1250000000",
+		COSSecretID:               "test-cos-id",
+		COSSecretKey:              "test-cos-key",
+		COSPresignTTLSec:          900,
 		LicenseGRPCListenAddr:     ":9090",
 		LicenseGRPCAddr:           "127.0.0.1:9090",
 		LicenseClientID:           "client-1",
 		LicenseClientSecret:       "secret",
 		ProductID:                 "prod-1",
 		PublicAPIBase:             "",
+		FontCDNBase:               "",
+		FontManifestRefreshSec:    60,
 		KeyHashPepper:             "test-pepper",
 		KeyKEK:                    make([]byte, 32),
 		KeyKEKVersion:             1,

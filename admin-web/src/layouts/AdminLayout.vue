@@ -16,6 +16,7 @@ import {
   CartOutline,
   ChevronBackOutline,
   ChevronForwardOutline,
+  ColorPaletteOutline,
   DocumentTextOutline,
   HomeOutline,
   KeyOutline,
@@ -44,7 +45,7 @@ function renderIcon(icon: Component) {
   return () => h(NIcon, null, { default: () => h(icon) })
 }
 
-const menuOptions: MenuOption[] = [
+const menuOptions = computed<MenuOption[]>(() => [
   { label: '总览', key: '/dashboard', icon: renderIcon(HomeOutline) },
   {
     type: 'group',
@@ -54,6 +55,9 @@ const menuOptions: MenuOption[] = [
       { label: '模板', key: '/templates', icon: renderIcon(DocumentTextOutline) },
       { label: '批次', key: '/batches', icon: renderIcon(LayersOutline) },
       { label: '密钥', key: '/keys', icon: renderIcon(KeyOutline) },
+      ...(session.hasPermission('asset.manage')
+        ? [{ label: '字体素材', key: '/fonts', icon: renderIcon(ColorPaletteOutline) }]
+        : []),
     ],
   },
   {
@@ -68,7 +72,7 @@ const menuOptions: MenuOption[] = [
   { label: '核销与审计', key: '/audit', icon: renderIcon(ReceiptOutline) },
   { label: '客服查询', key: '/support', icon: renderIcon(SearchOutline) },
   { label: '系统', key: '/system', icon: renderIcon(SettingsOutline) },
-]
+])
 
 const selectedKey = computed(() => route.path)
 const productOptions = computed(() => catalog.products.map((p) => ({ label: p.name, value: p.id })))

@@ -243,14 +243,19 @@ type auditDTO struct {
 }
 
 func (h *Handlers) ListAudit(w http.ResponseWriter, r *http.Request) {
-	productID, err := h.resolveProductID(r.Context(), r)
-	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, "PRODUCT_REQUIRED", "请指定 product_id")
-		return
+	targetID := strings.TrimSpace(r.URL.Query().Get("target_id"))
+	productID := ""
+	if targetID == "" {
+		resolved, err := h.resolveProductID(r.Context(), r)
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, "PRODUCT_REQUIRED", "请指定 product_id")
+			return
+		}
+		productID = resolved
 	}
 	limit := queryInt(r, "limit", 50)
 	offset := queryInt(r, "offset", 0)
-	logs, err := h.store.ListAudit(r.Context(), productID, limit, offset)
+	logs, err := h.store.ListAudit(r.Context(), productID, targetID, limit, offset)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "查询审计失败")
 		return

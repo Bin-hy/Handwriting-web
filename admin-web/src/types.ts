@@ -127,3 +127,39 @@ export interface ListResponse<T> {
   limit?: number
   offset?: number
 }
+
+export interface FontAsset {
+  id: string
+  name: string
+  family: string
+  tags: string[]
+  license_name: string
+  license_url: string
+  license_spdx: string
+  source: 'builtin' | 'managed'
+  status: 'draft' | 'published' | 'offline'
+  file_name: string
+  file_sha256: string
+  file_size: number
+  preview_url: string
+  referenced_presets: string[]
+  sort_order: number
+  published_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface FontMetaInput {
+  name: string
+  family: string
+  tags: string[]
+  license_name: string
+  license_url: string
+  license_spdx: string
+}
+
+export interface FontUploadTicket {
+  key: string
+  upload_url: string
+  expires_at: string
+}
