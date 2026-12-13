@@ -1,6 +1,206 @@
 {
-  "version": 1,
+  "version": 2,
   "fonts": [
+    {
+      "id": "tian-yingzhang-kai",
+      "name": "田英章硬笔楷书",
+      "tags": [
+        "硬笔",
+        "楷书",
+        "工整",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/tian-yingzhang-kai/TYZyingbikai.ttf?v=c1728f3a",
+      "previewUrl": "/api/assets/files/fonts/tian-yingzhang-kai/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "c1728f3a9672ad7d948b201d17c513333663b462d1a267ab1f3ac8cb311b98ae",
+      "size": 4214544,
+      "family": "TYZyingbikai"
+    },
+    {
+      "id": "pang-zhonghua-xingshu",
+      "name": "庞中华硬笔行书",
+      "tags": [
+        "硬笔",
+        "行书",
+        "流畅",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/pang-zhonghua-xingshu/AMCSongGBK-Light.ttf?v=2586a0b6",
+      "previewUrl": "/api/assets/files/fonts/pang-zhonghua-xingshu/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "2586a0b68ef86c41cc58538e4d4ce6d30090a94c2c5e88af1031f6cb312ace7a",
+      "size": 6816380,
+      "family": "AMCSongGBK-Light"
+    },
+    {
+      "id": "fangzheng-zhutao",
+      "name": "方正朱涛行书",
+      "tags": [
+        "钢笔",
+        "行书",
+        "飘逸",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/fangzheng-zhutao/FZZJ-ZTGBXSJW.ttf?v=0b521052",
+      "previewUrl": "/api/assets/files/fonts/fangzheng-zhutao/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "0b5210524ecf16deaa97d1da64b25aec038a8857533f622594fbe37009c50952",
+      "size": 5828204,
+      "family": "FZZJ-ZTGBXSJW"
+    },
+    {
+      "id": "zhongqi-wujiarui",
+      "name": "钟齐吴嘉睿手写",
+      "tags": [
+        "钢笔",
+        "行楷",
+        "日常",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/zhongqi-wujiarui/WuJiaRui.ttf?v=484976ba",
+      "previewUrl": "/api/assets/files/fonts/zhongqi-wujiarui/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "484976babbf1f74fa2a0bcc40733c462346e0d63e3eb3621466d64776ecdef3b",
+      "size": 4625060,
+      "family": "WuJiaRui"
+    },
+    {
+      "id": "qianrou",
+      "name": "芊柔体",
+      "tags": [
+        "圆体",
+        "可爱",
+        "手写",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/qianrou/Ev-QianRou.ttf?v=72ac2929",
+      "previewUrl": "/api/assets/files/fonts/qianrou/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "72ac2929ba78c6cc7c9fabcfe99614689937e29a40e90e5de88f8478e0a47216",
+      "size": 28072912,
+      "family": "Ev - QianRou"
+    },
+    {
+      "id": "yunyou",
+      "name": "云游体",
+      "tags": [
+        "行书",
+        "随性",
+        "连笔",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/yunyou/Ev-YunYou.ttf?v=15c91b27",
+      "previewUrl": "/api/assets/files/fonts/yunyou/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "15c91b2776b810a3ffbd793b2769dc1eae1699a72cb84d9146617c0b66575252",
+      "size": 24150688,
+      "family": "Ev - YunYou"
+    },
+    {
+      "id": "huakang-yafeng",
+      "name": "华康雅风体",
+      "tags": [
+        "楷书",
+        "清秀",
+        "正式",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/huakang-yafeng/DFYaW3-B5.ttf?v=10c1e800",
+      "previewUrl": "/api/assets/files/fonts/huakang-yafeng/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "10c1e800d72629551649c28f54a9586657cd744509300df5c6cac95facb5f8cb",
+      "size": 18125880,
+      "family": "DFYaW3-B5"
+    },
+    {
+      "id": "zhulang-xiaoxue",
+      "name": "逐浪小雪钢笔",
+      "tags": [
+        "钢笔",
+        "清秀",
+        "紧凑",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/zhulang-xiaoxue/Zoomlaxiaoxue-A020.otf?v=2ff6fa44",
+      "previewUrl": "/api/assets/files/fonts/zhulang-xiaoxue/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "2ff6fa441642b8ec399592247d8889da6380354c01d0d003854f6315f83c7485",
+      "size": 4508324,
+      "family": "Zoomlaxiaoxue-A020"
+    },
+    {
+      "id": "hanyi-jiashu",
+      "name": "汉仪家书简",
+      "tags": [
+        "行书",
+        "家书",
+        "自然",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/hanyi-jiashu/HYJiaShuJ.ttf?v=fd093be0",
+      "previewUrl": "/api/assets/files/fonts/hanyi-jiashu/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "fd093be043738bafd3a10c86b4c3f7ff34767f47712a5dcbee9811d59fc22a72",
+      "size": 3875236,
+      "family": "HYJiaShuJ"
+    },
+    {
+      "id": "momo-xinjian",
+      "name": "默陌信笺",
+      "tags": [
+        "钢笔",
+        "信笺",
+        "细笔",
+        "商业授权"
+      ],
+      "fileUrl": "/fonts/momo-xinjian/momo_xinjian.ttf?v=2a1ccb0a",
+      "previewUrl": "/api/assets/files/fonts/momo-xinjian/preview.png",
+      "license": {
+        "name": "已获 Web 嵌入授权（商业）",
+        "url": "",
+        "spdx": ""
+      },
+      "sha256": "2a1ccb0a17e822dac3d0413a429c8e0c2295b80ebb9f0e5ce953fffe709cf263",
+      "size": 5587280,
+      "family": "momo_xinjian"
+    },
     {
       "id": "ma-shan-zheng",
       "name": "马善政毛笔楷书",
@@ -11,7 +211,7 @@
         "免费商用"
       ],
       "fileUrl": "/api/assets/files/fonts/ma-shan-zheng/MaShanZheng-Regular.ttf",
-      "previewUrl": "",
+      "previewUrl": "/api/assets/files/fonts/ma-shan-zheng/preview.png",
       "license": {
         "name": "SIL Open Font License 1.1",
         "url": "https://openfontlicense.org",
@@ -31,7 +231,7 @@
         "免费商用"
       ],
       "fileUrl": "/api/assets/files/fonts/zhi-mang-xing/ZhiMangXing-Regular.ttf",
-      "previewUrl": "",
+      "previewUrl": "/api/assets/files/fonts/zhi-mang-xing/preview.png",
       "license": {
         "name": "SIL Open Font License 1.1",
         "url": "https://openfontlicense.org",
@@ -51,7 +251,7 @@
         "免费商用"
       ],
       "fileUrl": "/api/assets/files/fonts/long-cang/LongCang-Regular.ttf",
-      "previewUrl": "",
+      "previewUrl": "/api/assets/files/fonts/long-cang/preview.png",
       "license": {
         "name": "SIL Open Font License 1.1",
         "url": "https://openfontlicense.org",
@@ -71,7 +271,7 @@
         "免费商用"
       ],
       "fileUrl": "/api/assets/files/fonts/liu-jian-mao-cao/LiuJianMaoCao-Regular.ttf",
-      "previewUrl": "",
+      "previewUrl": "/api/assets/files/fonts/liu-jian-mao-cao/preview.png",
       "license": {
         "name": "SIL Open Font License 1.1",
         "url": "https://openfontlicense.org",
@@ -353,6 +553,136 @@
     }
   ],
   "presets": [
+    {
+      "id": "tian-zuowen",
+      "name": "楷书 · 作文纸",
+      "url": "/api/assets/files/presets/tian-zuowen.json",
+      "description": "田英章硬笔楷书 · 作文纸 · 一键套用",
+      "tags": [
+        "硬笔",
+        "作文",
+        "推荐"
+      ],
+      "fontId": "tian-yingzhang-kai",
+      "backgroundId": "composition"
+    },
+    {
+      "id": "pang-letter",
+      "name": "行书 · 实线信纸",
+      "url": "/api/assets/files/presets/pang-letter.json",
+      "description": "庞中华硬笔行书 · 实线信纸 · 一键套用",
+      "tags": [
+        "硬笔",
+        "信纸",
+        "推荐"
+      ],
+      "fontId": "pang-zhonghua-xingshu",
+      "backgroundId": "letter"
+    },
+    {
+      "id": "zhutao-grid",
+      "name": "行书 · 方格纸",
+      "url": "/api/assets/files/presets/zhutao-grid.json",
+      "description": "方正朱涛行书 · A4 方格纸 · 一键套用",
+      "tags": [
+        "钢笔",
+        "方格",
+        "练习"
+      ],
+      "fontId": "fangzheng-zhutao",
+      "backgroundId": "a4-grid"
+    },
+    {
+      "id": "wujiarui-a4",
+      "name": "行楷 · A4 白纸",
+      "url": "/api/assets/files/presets/wujiarui-a4.json",
+      "description": "钟齐吴嘉睿手写 · A4 白纸 · 一键套用",
+      "tags": [
+        "钢笔",
+        "白纸",
+        "推荐"
+      ],
+      "fontId": "zhongqi-wujiarui",
+      "backgroundId": "a4-white"
+    },
+    {
+      "id": "qianrou-letter",
+      "name": "圆体 · 信纸",
+      "url": "/api/assets/files/presets/qianrou-letter.json",
+      "description": "芊柔体 · 实线信纸 · 一键套用",
+      "tags": [
+        "圆体",
+        "信纸",
+        "推荐"
+      ],
+      "fontId": "qianrou",
+      "backgroundId": "letter"
+    },
+    {
+      "id": "yunyou-vintage",
+      "name": "随性 · 复古信纸",
+      "url": "/api/assets/files/presets/yunyou-vintage.json",
+      "description": "云游体 · 复古信纸 · 一键套用",
+      "tags": [
+        "行书",
+        "复古",
+        "信纸"
+      ],
+      "fontId": "yunyou",
+      "backgroundId": "vintage-lined"
+    },
+    {
+      "id": "yafeng-cornell",
+      "name": "雅风 · 康奈尔笔记",
+      "url": "/api/assets/files/presets/yafeng-cornell.json",
+      "description": "华康雅风体 · 康奈尔笔记 · 一键套用",
+      "tags": [
+        "楷书",
+        "笔记",
+        "康奈尔"
+      ],
+      "fontId": "huakang-yafeng",
+      "backgroundId": "cornell"
+    },
+    {
+      "id": "xiaoxue-tianzige",
+      "name": "钢笔 · 田字格",
+      "url": "/api/assets/files/presets/xiaoxue-tianzige.json",
+      "description": "逐浪小雪钢笔 · 田字格 · 一键套用",
+      "tags": [
+        "钢笔",
+        "练字",
+        "田字格"
+      ],
+      "fontId": "zhulang-xiaoxue",
+      "backgroundId": "tianzige"
+    },
+    {
+      "id": "jiashu-solid",
+      "name": "家书 · 简约信纸",
+      "url": "/api/assets/files/presets/jiashu-solid.json",
+      "description": "汉仪家书简 · 简约信纸 · 一键套用",
+      "tags": [
+        "行书",
+        "信纸",
+        "家书"
+      ],
+      "fontId": "hanyi-jiashu",
+      "backgroundId": "core-solid-letter"
+    },
+    {
+      "id": "momo-a4",
+      "name": "信笺 · A4 白纸",
+      "url": "/api/assets/files/presets/momo-a4.json",
+      "description": "默陌信笺 · A4 白纸 · 一键套用",
+      "tags": [
+        "钢笔",
+        "白纸",
+        "信笺"
+      ],
+      "fontId": "momo-xinjian",
+      "backgroundId": "a4-white"
+    },
     {
       "id": "ma-composition",
       "name": "毛笔 · 作文纸",
