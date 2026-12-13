@@ -22,7 +22,7 @@
 - [ ] license-service 通过 gRPC 向 handwriting-api 提供已发布字体（验证：调用 `GetFontManifest` 返回 published 列表且按 sort_order 排序）
 - [ ] handwriting-api 成功调用后写 Redis 刷新键（TTL 60s）与 lastgood 键（验证：两个 key 均存在，刷新键过期后仍可读）
 - [ ] 公共清单读取 lastgood，不每次请求直连 license-service（验证：停掉 license-service 后清单仍 200）
-- [ ] managed 字体 URL 为 `/fonts/<id>/<file>?v=<sha8>`，经 `FONT_CDN_BASE` 重写为 CDN 绝对地址（验证：清单中 URL 以 `https://hw-cdn.gataccay.com/fonts/` 开头）
+- [ ] managed 字体 URL 为 `/fonts/<id>/<file>?v=<sha8>`，经 `FONT_CDN_BASE` 重写为 CDN 绝对地址（验证：清单中 URL 以 `https://hw-cos.gataccay.com/fonts/` 开头）
 - [ ] 发布/下线后 60 秒内清单变化（验证：发布后等待 ≤60s 请求清单，字体出现；下线后消失）
 - [ ] 管理端 API 使用会话 + CSRF，前端封装自动带 `X-CSRF-Token`（验证：缺 CSRF 的写请求被拒绝）
 - [ ] 同一字体并发上传被拒绝（验证：第二个上传申请返回 409 或可读冲突错误）

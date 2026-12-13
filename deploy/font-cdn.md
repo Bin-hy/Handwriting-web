@@ -1,6 +1,6 @@
 # 字体包 CDN 部署（腾讯云 COS + CDN）
 
-字体包不再随 Web 构建产物发布。10 款字体上传到 COS，由 CDN 域名 `https://hw-cdn.gataccay.com` 提供；Go API 下发清单时把 `/fonts/` 前缀重写为该域名。
+字体包不再随 Web 构建产物发布。10 款字体上传到 COS，由 CDN 域名 `https://hw-cos.gataccay.com` 提供；Go API 下发清单时把 `/fonts/` 前缀重写为该域名。
 
 ## 1. 资源与路径约定
 
@@ -12,7 +12,7 @@
 
 ## 2. COS 存储桶
 
-1. 新建存储桶（如 `handwriting-fonts-<appid>`），地域与用户主要访问区域一致（如广州/上海）。
+1. 存储桶 `handwriting-fonts-1322244000`，地域上海（`ap-shanghai`），请求域名 `handwriting-fonts-1322244000.cos.ap-shanghai.myqcloud.com`。
 2. 权限设为**私有读**，禁止匿名访问；对象只经 CDN 回源读取。
 3. 上传 `web-assets/fonts/` 到桶内 `fonts/` 前缀，保持目录结构。
 4. 对象属性：
@@ -23,7 +23,7 @@
 
 ## 3. CDN 域名与回源
 
-1. CDN 域名管理新增加速域名 `hw-cdn.gataccay.com`，源站选 COS 桶，开启 HTTPS（证书可用腾讯云免费证书）。
+1. CDN 域名管理新增**加速域名** `hw-cos.gataccay.com`（不要选「自定义源站域名」），源站选 COS 桶，开启 HTTPS（证书可用腾讯云免费证书）。Cloudflare 中该记录需保持灰云（DNS only）。
 2. 源站鉴权：桶保持私有，开启 CDN **回源鉴权**，由 CDN 携带签名回源，避免绕过 CDN 直连桶。
 3. 缓存配置：
    - 文件类型 `.ttf`、`.otf`：缓存 30 天；
@@ -54,7 +54,7 @@
 
 ```ini
 # 字体 CDN 基址；清单里的 /fonts/ 会重写为该前缀
-FONT_CDN_BASE=https://hw-cdn.gataccay.com
+FONT_CDN_BASE=https://hw-cos.gataccay.com
 ```
 
 重启 `handwriting-api` 后验证：
@@ -64,7 +64,7 @@ curl -s https://hw-api.gataccay.com/api/assets/manifest \
   | python3 -c "import sys,json; [print(f['fileUrl']) for f in json.load(sys.stdin)['fonts']]"
 ```
 
-应输出 `https://hw-cdn.gataccay.com/fonts/...?v=<sha8>`（旧版 4 款仍为 `/api/assets/files/...`）。
+应输出 `https://hw-cos.gataccay.com/fonts/...?v=<sha8>`（旧版 4 款仍为 `/api/assets/files/...`）。
 
 ## 6. 验证
 
@@ -72,14 +72,14 @@ curl -s https://hw-api.gataccay.com/api/assets/manifest \
 # 带白名单 Referer：200，且返回 CORS 头
 curl -sI -H 'Referer: https://hw-app.gataccay.com/' \
   -H 'Origin: https://hw-app.gataccay.com' \
-  'https://hw-cdn.gataccay.com/fonts/zhongqi-wujiarui/WuJiaRui.ttf?v=484976ba' \
+  'https://hw-cos.gataccay.com/fonts/zhongqi-wujiarui/WuJiaRui.ttf?v=484976ba' \
   | grep -iE 'HTTP/|access-control|cache-control|content-type'
 
 # 不带 Referer：应被拒绝（403）
-curl -sI 'https://hw-cdn.gataccay.com/fonts/zhongqi-wujiarui/WuJiaRui.ttf?v=484976ba' | head -1
+curl -sI 'https://hw-cos.gataccay.com/fonts/zhongqi-wujiarui/WuJiaRui.ttf?v=484976ba' | head -1
 ```
 
-浏览器验收：清除 CacheStorage 后刷新 `hw-app`，Network 中字体请求指向 `hw-cdn.gataccay.com`，状态 200、大小与清单 `size` 一致。
+浏览器验收：清除 CacheStorage 后刷新 `hw-app`，Network 中字体请求指向 `hw-cos.gataccay.com`，状态 200、大小与清单 `size` 一致。
 
 ## 7. 字体更新流程
 

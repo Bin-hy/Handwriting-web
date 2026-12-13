@@ -20,8 +20,8 @@
 `license-service`：
 
 ```ini
-COS_REGION=ap-guangzhou
-COS_BUCKET=handwriting-fonts-1250000000
+COS_REGION=ap-shanghai
+COS_BUCKET=handwriting-fonts-1322244000
 COS_SECRET_ID=<子账号 SecretId>
 COS_SECRET_KEY=<子账号 SecretKey>
 COS_PRESIGN_TTL_SECONDS=900
@@ -32,10 +32,11 @@ PUBLIC_API_BASE=https://hw-api.gataccay.com
 
 ```ini
 PUBLIC_API_BASE=https://hw-api.gataccay.com
-FONT_CDN_BASE=https://hw-cdn.gataccay.com
+FONT_CDN_BASE=https://hw-cos.gataccay.com
 FONT_MANIFEST_REFRESH_SECONDS=60
 ```
 
+- 存储桶 `handwriting-fonts-1322244000`，地域上海（`ap-shanghai`），APPID `1322244000`；CAM 资源形如 `qcs::cos:ap-shanghai:uid/1322244000:handwriting-fonts-1322244000/pending/*`。
 - `COS_*` 只给 license-service；浏览器永远拿不到密钥，只拿到单对象、短时效的预签名 PUT 地址。
 - `FONT_MANIFEST_REFRESH_SECONDS` 是公共清单缓存 TTL，管理端发布/下线最迟该时长生效。
 - CDN、Referer 白名单、限频与流量封顶见 `deploy/font-cdn.md`。

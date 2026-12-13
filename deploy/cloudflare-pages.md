@@ -49,7 +49,7 @@ curl -s https://hw-app.gataccay.com/ | grep -o '/assets/index-[^"]*\.js'
 ```
 
 - `index.html` 引用新的 hash 资源；
-- 浏览器打开站点，字体请求指向 `hw-cdn.gataccay.com`；
+- 浏览器打开站点，字体请求指向 `hw-cos.gataccay.com`；
 - 强制刷新后仍命中 CDN/浏览器缓存，无 404。
 
 ## 5. 回滚
