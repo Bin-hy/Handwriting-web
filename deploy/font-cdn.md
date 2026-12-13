@@ -83,10 +83,13 @@ curl -sI 'https://hw-cdn.gataccay.com/fonts/zhongqi-wujiarui/WuJiaRui.ttf?v=4849
 
 ## 7. 字体更新流程
 
-1. 替换 `web-assets/fonts/<id>/<file>`；
-2. 计算 SHA-256 与 size，更新 `backend/internal/handwriting/assets/builtin/manifest.json` 的 `sha256`、`size`、`?v=`；
-3. 上传同名对象到 COS（`?v=` 变化即新缓存键，无需强刷旧 URL）；
-4. 运行 `python3 scripts/fonts/verify.py`，重新部署后端。
+字体新增、替换、预览与上下架统一在管理端「密钥 → 字体素材」完成（详见 `deploy/font-admin.md`），不再手动改清单或传 COS：
+
+1. 管理端上传字体并生成预览 → 发布；
+2. 发布时对象复制到 `fonts/<id>/`，公共清单自动带上新的 `?v=<sha8>`，CDN 缓存键随之变化；
+3. 下线从公共清单移除，COS 对象保留；被精选方案引用时拒绝下线。
+
+仅当需要绕过管理端直接修资源时，才按旧流程操作：替换 `web-assets/fonts/<id>/<file>`、同步清单 `sha256`/`size`/`?v=`、上传同名对象、运行 `python3 scripts/fonts/verify.py` 并重新部署后端。
 
 ## 8. 授权约束
 
