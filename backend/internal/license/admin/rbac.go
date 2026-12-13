@@ -22,6 +22,7 @@ const (
 	PermProductManage  Permission = "product.manage"
 	PermTemplateManage Permission = "template.manage"
 	PermSettingsWrite  Permission = "settings.write"
+	PermAssetManage    Permission = "asset.manage"
 )
 
 var rolePermissions = map[domain.AdminRole]map[Permission]bool{
@@ -29,12 +30,12 @@ var rolePermissions = map[domain.AdminRole]map[Permission]bool{
 		PermKeyGenerate: true, PermKeyExport: true, PermKeyRevoke: true,
 		PermOrderManage: true, PermAdminManage: true, PermAuditRead: true,
 		PermSupportRead: true, PermProductManage: true, PermTemplateManage: true,
-		PermSettingsWrite: true,
+		PermSettingsWrite: true, PermAssetManage: true,
 	},
 	domain.RoleOperator: {
 		PermKeyGenerate: true, PermKeyExport: true, PermKeyRevoke: true,
 		PermOrderManage: true, PermAuditRead: true, PermSupportRead: true,
-		PermTemplateManage: true,
+		PermTemplateManage: true, PermAssetManage: true,
 	},
 	domain.RoleSupport: {
 		PermSupportRead: true,

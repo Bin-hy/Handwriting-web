@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -97,6 +98,46 @@ func (c *Client) Commit(ctx context.Context, reservationID string) error {
 func (c *Client) Release(ctx context.Context, reservationID, reason string) error {
 	_, err := c.api.Release(ctx, &pb.ReleaseRequest{ReservationId: reservationID, Reason: reason})
 	return MapClientError(err)
+}
+
+type manifestFont struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Tags       []string `json:"tags"`
+	FileURL    string   `json:"fileUrl"`
+	PreviewURL string   `json:"previewUrl"`
+	License    struct {
+		Name string `json:"name"`
+		URL  string `json:"url"`
+		SPDX string `json:"spdx"`
+	} `json:"license"`
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+	Family string `json:"family"`
+}
+
+func (c *Client) FontManifest(ctx context.Context) ([]byte, int64, error) {
+	resp, err := c.api.GetFontManifest(ctx, &pb.GetFontManifestRequest{})
+	if err != nil {
+		return nil, 0, MapClientError(err)
+	}
+	fonts := make([]manifestFont, 0, len(resp.GetFonts()))
+	for _, f := range resp.GetFonts() {
+		item := manifestFont{
+			ID: f.GetId(), Name: f.GetName(), Tags: f.GetTags(), Family: f.GetFamily(),
+			FileURL: f.GetFileUrl(), PreviewURL: f.GetPreviewUrl(),
+			SHA256: f.GetSha256(), Size: f.GetSize(),
+		}
+		item.License.Name = f.GetLicenseName()
+		item.License.URL = f.GetLicenseUrl()
+		item.License.SPDX = f.GetLicenseSpdx()
+		fonts = append(fonts, item)
+	}
+	data, err := json.Marshal(fonts)
+	if err != nil {
+		return nil, 0, fmt.Errorf("marshal font manifest: %w", err)
+	}
+	return data, resp.GetVersion(), nil
 }
 
 func timePtr(v *int64) *time.Time {

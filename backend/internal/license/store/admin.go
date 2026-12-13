@@ -537,9 +537,12 @@ func (s *Store) ListRedemptions(ctx context.Context, productID string, limit, of
 	return out, rows.Err()
 }
 
-func (s *Store) ListAudit(ctx context.Context, productID string, limit, offset int) ([]*domain.AuditLog, error) {
+func (s *Store) ListAudit(ctx context.Context, productID, targetID string, limit, offset int) ([]*domain.AuditLog, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, product_id, actor_type, actor_id, action, target_type, target_id, before_json, after_json, ip, created_at
-		FROM audit_logs WHERE product_id = ? OR ? = '' ORDER BY created_at DESC LIMIT ? OFFSET ?`, productID, productID, limit, offset)
+		FROM audit_logs
+		WHERE (product_id = ? OR ? = '') AND (target_id = ? OR ? = '')
+		ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+		productID, productID, targetID, targetID, limit, offset)
 	if err != nil {
 		return nil, err
 	}

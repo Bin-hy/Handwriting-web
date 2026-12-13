@@ -20,3 +20,7 @@ type ClientStore interface {
 	GetServiceClient(ctx context.Context, clientID string) (*domain.ServiceClient, *domain.Product, error)
 	TouchServiceClient(ctx context.Context, id string, at time.Time) error
 }
+
+type FontManifestStore interface {
+	ListPublishedFonts(ctx context.Context) ([]*domain.FontAsset, error)
+}

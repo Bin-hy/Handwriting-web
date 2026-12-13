@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -86,5 +87,53 @@ func TestAssetFileServesFont(t *testing.T) {
 	}
 	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "font") {
 		t.Fatalf("content type = %q", ct)
+	}
+}
+
+type fakeFontProvider struct {
+	fonts []byte
+	err   error
+}
+
+func (f *fakeFontProvider) Get(ctx context.Context) (json.RawMessage, int64, error) {
+	return f.fonts, 1, f.err
+}
+
+func TestAssetManifestUsesProviderFonts(t *testing.T) {
+	h := &Handlers{
+		publicBase: "https://api.example.com", fontCDNBase: "https://cdn.example.com",
+		fonts: &fakeFontProvider{fonts: []byte(`[{"id":"demo","fileUrl":"/fonts/demo/Demo.ttf?v=abcd1234","previewUrl":"/fonts/demo/preview.png?v=abcd1234"}]`)},
+	}
+	manifest := readTestManifest(t, h)
+	if len(manifest.Fonts) != 1 {
+		t.Fatalf("fonts = %d", len(manifest.Fonts))
+	}
+	if got := manifest.Fonts[0]["fileUrl"]; got != "https://cdn.example.com/fonts/demo/Demo.ttf?v=abcd1234" {
+		t.Fatalf("fileUrl = %v", got)
+	}
+	if got := manifest.Fonts[0]["previewUrl"]; got != "https://cdn.example.com/fonts/demo/preview.png?v=abcd1234" {
+		t.Fatalf("previewUrl = %v", got)
+	}
+	if len(manifest.Backgrounds) == 0 || len(manifest.Presets) == 0 {
+		t.Fatal("backgrounds/presets were dropped")
+	}
+}
+
+func TestAssetManifestFallsBackOnProviderError(t *testing.T) {
+	h := &Handlers{
+		publicBase: "https://api.example.com", fontCDNBase: "https://cdn.example.com",
+		fonts: &fakeFontProvider{err: context.DeadlineExceeded},
+	}
+	manifest := readTestManifest(t, h)
+	if len(manifest.Fonts) != 14 {
+		t.Fatalf("fonts = %d", len(manifest.Fonts))
+	}
+}
+
+func TestAssetManifestFallsBackOnEmptyProvider(t *testing.T) {
+	h := &Handlers{fonts: &fakeFontProvider{fonts: []byte(`[]`)}}
+	manifest := readTestManifest(t, h)
+	if len(manifest.Fonts) != 14 {
+		t.Fatalf("fonts = %d", len(manifest.Fonts))
 	}
 }

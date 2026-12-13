@@ -72,6 +72,16 @@ func NewRouter(auth *Auth, h *Handlers) http.Handler {
 			r.With(Require(PermOrderManage)).Post("/orders/{id}/bind", h.BindOrder)
 			r.With(Require(PermOrderManage)).Post("/orders/{id}/refund", h.RefundOrder)
 
+			r.With(Require(PermAssetManage)).Get("/fonts", h.ListFonts)
+			r.With(Require(PermAssetManage)).Post("/fonts", h.CreateFont)
+			r.With(Require(PermAssetManage)).Get("/fonts/{id}", h.GetFont)
+			r.With(Require(PermAssetManage)).Patch("/fonts/{id}", h.UpdateFont)
+			r.With(Require(PermAssetManage)).Delete("/fonts/{id}", h.DeleteFont)
+			r.With(Require(PermAssetManage)).Post("/fonts/{id}/uploads", h.RequestFontUpload)
+			r.With(Require(PermAssetManage)).Post("/fonts/{id}/uploads/complete", h.CompleteFontUpload)
+			r.With(Require(PermAssetManage)).Post("/fonts/{id}/publish", h.PublishFont)
+			r.With(Require(PermAssetManage)).Post("/fonts/{id}/unpublish", h.UnpublishFont)
+
 			r.With(Require(PermAdminManage)).Get("/admins", h.ListAdmins)
 			r.With(Require(PermAdminManage)).Post("/admins", h.CreateAdmin)
 			r.With(Require(PermAdminManage)).Post("/admins/{id}/status", h.SetAdminStatus)

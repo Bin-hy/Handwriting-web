@@ -10,6 +10,7 @@ service LicenseService {
   rpc Commit(CommitRequest) returns (CommitResponse);
   rpc Release(ReleaseRequest) returns (ReleaseResponse);
   rpc GetEntitlement(GetEntitlementRequest) returns (GetEntitlementResponse);
+  rpc GetFontManifest(GetFontManifestRequest) returns (GetFontManifestResponse);
 }
 
 message ValidateRequest {
@@ -63,4 +64,26 @@ message GetEntitlementResponse {
   optional int64 expires_at = 3;
   int64 daily_exports_used = 4;
   int64 daily_pages_used = 5;
+}
+
+message FontAsset {
+  string id = 1;
+  string name = 2;
+  repeated string tags = 3;
+  string family = 4;
+  string file_url = 5;
+  string preview_url = 6;
+  string sha256 = 7;
+  int64 size = 8;
+  string license_name = 9;
+  string license_url = 10;
+  string license_spdx = 11;
+  bool builtin = 12;
+}
+message GetFontManifestRequest {
+  string product_id = 1;
+}
+message GetFontManifestResponse {
+  repeated FontAsset fonts = 1;
+  int64 version = 2;
 }

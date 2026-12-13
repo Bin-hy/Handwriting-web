@@ -27,7 +27,7 @@ func (h *Handlers) AssetManifest(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "ASSET_MANIFEST_FAILED", "资产清单不可用")
 		return
 	}
-	if h.publicBase == "" && h.fontCDNBase == "" {
+	if h.fonts == nil && h.publicBase == "" && h.fontCDNBase == "" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		_, _ = w.Write(data)
@@ -37,6 +37,14 @@ func (h *Handlers) AssetManifest(w http.ResponseWriter, r *http.Request) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "ASSET_MANIFEST_FAILED", "资产清单损坏")
 		return
+	}
+	if h.fonts != nil {
+		if fonts, _, err := h.fonts.Get(r.Context()); err == nil {
+			var items []any
+			if json.Unmarshal(fonts, &items) == nil && len(items) > 0 {
+				manifest["fonts"] = items
+			}
+		}
 	}
 	for _, group := range []string{"fonts", "backgrounds", "presets"} {
 		items, _ := manifest[group].([]any)

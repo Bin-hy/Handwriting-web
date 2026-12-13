@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc"
 
 	"handwriting/web/backend/internal/license/admin"
+	"handwriting/web/backend/internal/license/fontcat"
 	"handwriting/web/backend/internal/license/rpc"
 	"handwriting/web/backend/internal/license/service"
 	"handwriting/web/backend/internal/license/store"
@@ -61,6 +62,12 @@ func main() {
 	st := store.New(db)
 	quota := service.NewQuotaService(db, st, hasher)
 	batchService := service.NewBatchService(st, hasher, cipher)
+	fontObjects, err := fontcat.NewCOSStore(cfg.COSRegion, cfg.COSBucket, cfg.COSSecretID, cfg.COSSecretKey, time.Duration(cfg.COSPresignTTLSec)*time.Second)
+	if err != nil {
+		log.Error("init cos store", "error", err)
+		os.Exit(1)
+	}
+	fontService := service.NewFontService(st, fontObjects, service.NewRedisUploadLocker(rdb))
 
 	created, err := admin.EnsureBootstrap(ctx, st, cfg.AdminBootstrapUsername, cfg.AdminBootstrapPassword)
 	if err != nil {
@@ -90,7 +97,7 @@ func main() {
 	}
 	auth := admin.NewAuth(st, sessions, cipher, cfg.CookieSecure, sameSite)
 
-	rpcServer := rpc.NewServer(quota, st, hasher)
+	rpcServer := rpc.NewServer(quota, st, hasher, st)
 	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(rpcServer.UnaryAuthInterceptor))
 	rpcServer.Register(grpcServer)
 	lis, err := net.Listen("tcp", cfg.LicenseGRPCListenAddr)
@@ -111,7 +118,7 @@ func main() {
 	}()
 	defer grpcServer.Stop()
 
-	handler := admin.NewRouter(auth, admin.NewHandlers(st, batchService, hasher, rdb, cfg.RenderJobStream, cfg.RenderResultStream, "render-workers"))
+	handler := admin.NewRouter(auth, admin.NewHandlers(st, batchService, hasher, rdb, cfg.RenderJobStream, cfg.RenderResultStream, "render-workers", fontService, fontObjects, cfg.PublicAPIBase))
 	handler = admin.CORSMiddleware(cfg.AllowedOrigin)(handler)
 	root := http.NewServeMux()
 	root.Handle("/readyz", health.ReadyHandler(
