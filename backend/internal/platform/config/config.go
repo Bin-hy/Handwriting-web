@@ -40,6 +40,7 @@ type Config struct {
 
 	ProductID     string
 	PublicAPIBase string
+	FontCDNBase   string
 
 	KeyHashPepper             string
 	KeyKEK                    []byte
@@ -182,6 +183,7 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		required("LICENSE_CLIENT_SECRET", &cfg.LicenseClientSecret)
 		required("PRODUCT_ID", &cfg.ProductID)
 		optional("PUBLIC_API_BASE", "", &cfg.PublicAPIBase)
+		optional("FONT_CDN_BASE", "", &cfg.FontCDNBase)
 		required("S3_ENDPOINT", &cfg.S3Endpoint)
 		required("S3_BUCKET", &cfg.S3Bucket)
 		required("S3_ACCESS_KEY", &cfg.S3AccessKey)
@@ -250,6 +252,7 @@ func DefaultForTest() *Config {
 		LicenseClientSecret:       "secret",
 		ProductID:                 "prod-1",
 		PublicAPIBase:             "",
+		FontCDNBase:               "",
 		KeyHashPepper:             "test-pepper",
 		KeyKEK:                    make([]byte, 32),
 		KeyKEKVersion:             1,

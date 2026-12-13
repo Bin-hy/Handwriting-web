@@ -19,14 +19,15 @@ func init() {
 }
 
 // AssetManifest serves the curated asset pack manifest, rewriting relative
-// asset URLs to the configured public API base for cross-origin deployments.
+// asset URLs to the configured public API base (and fonts to the font CDN)
+// for cross-origin deployments.
 func (h *Handlers) AssetManifest(w http.ResponseWriter, r *http.Request) {
 	data, err := fs.ReadFile(assets.BuiltinFS(), "manifest.json")
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "ASSET_MANIFEST_FAILED", "资产清单不可用")
 		return
 	}
-	if h.publicBase == "" {
+	if h.publicBase == "" && h.fontCDNBase == "" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		_, _ = w.Write(data)
@@ -43,10 +44,14 @@ func (h *Handlers) AssetManifest(w http.ResponseWriter, r *http.Request) {
 			obj, _ := item.(map[string]any)
 			for _, key := range []string{"fileUrl", "previewUrl", "thumbUrl", "url"} {
 				value, ok := obj[key].(string)
-				// 只重写 API 托管路径；/fonts/... 由 Web 前端同源静态托管，
-				// 浏览器按页面 Origin 解析，不能替换成 API 域名。
-				if ok && strings.HasPrefix(value, "/api/") {
+				if !ok {
+					continue
+				}
+				switch {
+				case strings.HasPrefix(value, "/api/"):
 					obj[key] = h.publicBase + value
+				case strings.HasPrefix(value, "/fonts/") && h.fontCDNBase != "":
+					obj[key] = h.fontCDNBase + value
 				}
 			}
 		}

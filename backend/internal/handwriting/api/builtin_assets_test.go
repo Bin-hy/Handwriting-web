@@ -8,46 +8,67 @@ import (
 	"testing"
 )
 
-func TestAssetManifestRewritesPublicBase(t *testing.T) {
-	h := &Handlers{publicBase: "https://api.example.com"}
+type testManifest struct {
+	Version     int              `json:"version"`
+	Fonts       []map[string]any `json:"fonts"`
+	Backgrounds []map[string]any `json:"backgrounds"`
+	Presets     []map[string]any `json:"presets"`
+}
+
+func readTestManifest(t *testing.T, h *Handlers) testManifest {
+	t.Helper()
 	rec := httptest.NewRecorder()
 	h.AssetManifest(rec, httptest.NewRequest(http.MethodGet, "/api/assets/manifest", nil))
-
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	var manifest struct {
-		Version     int              `json:"version"`
-		Fonts       []map[string]any `json:"fonts"`
-		Backgrounds []map[string]any `json:"backgrounds"`
-		Presets     []map[string]any `json:"presets"`
-	}
+	var manifest testManifest
 	if err := json.Unmarshal(rec.Body.Bytes(), &manifest); err != nil {
 		t.Fatalf("decode manifest: %v", err)
 	}
 	if manifest.Version != 2 || len(manifest.Fonts) == 0 || len(manifest.Backgrounds) == 0 || len(manifest.Presets) == 0 {
 		t.Fatalf("unexpected manifest: %+v", manifest)
 	}
-	var staticFonts int
+	return manifest
+}
+
+func TestAssetManifestRewritesFontCDNBase(t *testing.T) {
+	h := &Handlers{publicBase: "https://api.example.com", fontCDNBase: "https://cdn.example.com"}
+	manifest := readTestManifest(t, h)
+
+	var cdnFonts int
 	for _, font := range manifest.Fonts {
 		fileURL, _ := font["fileUrl"].(string)
 		previewURL, _ := font["previewUrl"].(string)
-		if strings.HasPrefix(fileURL, "/fonts/") {
-			staticFonts++
-		}
-		if strings.HasPrefix(fileURL, "https://api.example.com/fonts/") {
-			t.Fatalf("static font url must stay relative: %q", fileURL)
+		if strings.HasPrefix(fileURL, "https://cdn.example.com/fonts/") {
+			cdnFonts++
 		}
 		if !strings.HasPrefix(previewURL, "https://api.example.com/api/assets/files/") {
 			t.Fatalf("preview url not rewritten: %q", previewURL)
 		}
 	}
-	if staticFonts != 10 {
-		t.Fatalf("static font count = %d, want 10", staticFonts)
+	if cdnFonts != 10 {
+		t.Fatalf("cdn font count = %d, want 10", cdnFonts)
 	}
 	bgURL, _ := manifest.Backgrounds[0]["fileUrl"].(string)
 	if !strings.HasPrefix(bgURL, "https://api.example.com/api/assets/files/") {
 		t.Fatalf("background url not rewritten: %q", bgURL)
+	}
+}
+
+func TestAssetManifestKeepsFontsRelativeWithoutCDN(t *testing.T) {
+	h := &Handlers{publicBase: "https://api.example.com"}
+	manifest := readTestManifest(t, h)
+
+	var relativeFonts int
+	for _, font := range manifest.Fonts {
+		fileURL, _ := font["fileUrl"].(string)
+		if strings.HasPrefix(fileURL, "/fonts/") {
+			relativeFonts++
+		}
+	}
+	if relativeFonts != 10 {
+		t.Fatalf("relative font count = %d, want 10", relativeFonts)
 	}
 }
 
