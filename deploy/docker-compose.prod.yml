@@ -48,7 +48,7 @@ services:
     network_mode: none
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:exec
     volumes:
       - import-work:/work
     restart: unless-stopped

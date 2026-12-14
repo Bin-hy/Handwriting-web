@@ -92,8 +92,14 @@ jobs:
             docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.data.yml --env-file deploy/.env up -d
             docker image prune -f
 
-            curl -fsS http://127.0.0.1:8081/readyz
-            curl -fsS http://127.0.0.1:8082/readyz
+            for port in 8081 8082; do
+              ready=0
+              for _ in $(seq 1 30); do
+                if curl -fsS "http://127.0.0.1:${port}/readyz"; then ready=1; break; fi
+                sleep 2
+              done
+              [ "$ready" = 1 ]
+            done
         env:
           IMAGE_TAG: ${{ github.sha }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
