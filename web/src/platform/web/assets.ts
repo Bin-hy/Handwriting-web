@@ -4,9 +4,38 @@ const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
 const MANIFEST_URL = `${API_BASE}/api/assets/manifest`;
 const CACHE_NAME = "handwrite-assets-v1";
 const IDLE_TIMEOUT_MS = 30_000;
+const MEMORY_BUDGET_BYTES = 64 * 1024 * 1024;
 
 let manifestPromise: Promise<AssetManifest> | null = null;
 const memoryCache = new Map<string, Uint8Array>();
+let memoryBytes = 0;
+
+function memoryGet(url: string): Uint8Array | undefined {
+  const bytes = memoryCache.get(url);
+  if (!bytes) return undefined;
+  memoryCache.delete(url);
+  memoryCache.set(url, bytes);
+  return bytes;
+}
+
+function memoryPut(url: string, bytes: Uint8Array): void {
+  const size = bytes.byteLength;
+  if (size > MEMORY_BUDGET_BYTES) return;
+  const previous = memoryCache.get(url);
+  if (previous) {
+    memoryCache.delete(url);
+    memoryBytes -= previous.byteLength;
+  }
+  while (memoryBytes + size > MEMORY_BUDGET_BYTES && memoryCache.size > 0) {
+    const oldest = memoryCache.keys().next().value;
+    if (oldest === undefined) break;
+    const evicted = memoryCache.get(oldest);
+    memoryCache.delete(oldest);
+    if (evicted) memoryBytes -= evicted.byteLength;
+  }
+  memoryCache.set(url, bytes);
+  memoryBytes += size;
+}
 
 export type AssetProgressEvent = {
   url: string;
@@ -43,7 +72,9 @@ export function loadManifest(force = false): Promise<AssetManifest> {
         if (!res.ok) {
           throw new Error(`加载资产清单失败：HTTP ${res.status}`);
         }
-        return (await res.json()) as AssetManifest;
+        const manifest = (await res.json()) as AssetManifest;
+        schedulePrune(manifest);
+        return manifest;
       })
       .catch((err) => {
         // 失败的 promise 不能缓存，否则网络恢复后的「重试」永远拿旧异常
@@ -59,47 +90,115 @@ export function loadManifest(force = false): Promise<AssetManifest> {
 
 type FetchOptions = { label?: string };
 
-export async function fetchAssetBytes(
+const inflight = new Map<string, Promise<Uint8Array>>();
+
+export function fetchAssetBytes(
   url: string,
   expectedSha256?: string,
   options: FetchOptions = {},
 ): Promise<Uint8Array> {
-  const cachedMemory = memoryCache.get(url);
-  if (cachedMemory) return cachedMemory;
+  const cachedMemory = memoryGet(url);
+  if (cachedMemory) return Promise.resolve(cachedMemory);
+
+  const pending = inflight.get(url);
+  if (pending) return pending;
 
   const label = options.label ?? url;
-  let bytes: Uint8Array | null = null;
-  if (typeof caches !== "undefined") {
+  const task = loadResource(url, expectedSha256, label).finally(() => {
+    inflight.delete(url);
+  });
+  inflight.set(url, task);
+  return task;
+}
+
+async function loadResource(
+  url: string,
+  expectedSha256: string | undefined,
+  label: string,
+): Promise<Uint8Array> {
+  const cached = await readPersistent(url);
+  if (cached) {
     try {
-      const cache = await caches.open(CACHE_NAME);
-      const hit = await cache.match(url);
-      if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
+      await verifySha256(cached, expectedSha256, url);
+      memoryPut(url, cached);
+      return cached;
     } catch {
-      // Cache Storage 在非安全上下文/隐私模式下可能不可用，回退到内存。
+      await deletePersistent(url);
     }
   }
 
-  if (!bytes) {
-    bytes = await fetchStreaming(url, label);
-    if (typeof caches !== "undefined") {
-      try {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(url, new Response(bytes.slice().buffer, { headers: { "Content-Type": "application/octet-stream" } }));
-      } catch {
-        // 忽略缓存写入失败。
+  const bytes = await fetchStreaming(url, label);
+  await verifySha256(bytes, expectedSha256, url);
+  memoryPut(url, bytes);
+  await writePersistent(url, bytes);
+  return bytes;
+}
+
+async function readPersistent(url: string): Promise<Uint8Array | null> {
+  if (typeof caches === "undefined") return null;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const hit = await cache.match(url);
+    if (!hit) return null;
+    return new Uint8Array(await hit.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+async function writePersistent(url: string, bytes: Uint8Array): Promise<void> {
+  if (typeof caches === "undefined") return;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(
+      url,
+      new Response(bytes.slice().buffer, {
+        headers: { "Content-Type": "application/octet-stream" },
+      }),
+    );
+  } catch {
+    // 配额不足或隐私模式下写入失败时降级为仅内存缓存。
+  }
+}
+
+async function deletePersistent(url: string): Promise<void> {
+  if (typeof caches === "undefined") return;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.delete(url);
+  } catch {
+    // 忽略缓存删除失败。
+  }
+}
+
+async function pruneStaleEntries(activeUrls: Set<string>): Promise<void> {
+  if (typeof caches === "undefined") return;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const requests = await cache.keys();
+    for (const request of requests) {
+      if (!activeUrls.has(request.url)) {
+        await cache.delete(request);
       }
     }
+  } catch {
+    // 清理失败不影响资源加载。
   }
+}
 
-  if (expectedSha256) {
-    const actual = await sha256Hex(bytes);
-    if (actual !== expectedSha256.toLowerCase()) {
-      throw new Error(`资源校验失败：${url}`);
-    }
+function absoluteUrl(url: string): string {
+  try {
+    return new URL(url, location.href).href;
+  } catch {
+    return url;
   }
+}
 
-  memoryCache.set(url, bytes);
-  return bytes;
+function schedulePrune(manifest: AssetManifest): void {
+  const activeUrls = new Set<string>();
+  for (const font of manifest.fonts) activeUrls.add(absoluteUrl(font.fileUrl));
+  for (const background of manifest.backgrounds) activeUrls.add(absoluteUrl(background.fileUrl));
+  void pruneStaleEntries(activeUrls);
 }
 
 async function fetchStreaming(url: string, label: string): Promise<Uint8Array> {
@@ -190,4 +289,16 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+async function verifySha256(
+  bytes: Uint8Array,
+  expectedSha256: string | undefined,
+  url: string,
+): Promise<void> {
+  if (!expectedSha256) return;
+  const actual = await sha256Hex(bytes);
+  if (actual !== expectedSha256.toLowerCase()) {
+    throw new Error(`资源校验失败：${url}`);
+  }
 }

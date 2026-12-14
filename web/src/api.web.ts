@@ -39,7 +39,6 @@ export const assetUrl = (path: string): string => path;
 
 const files = new Map<string, File>();
 const registered = new Set<string>();
-const byteCache = new Map<string, Uint8Array>();
 let client: RenderClient | null = null;
 let currentSeed = randomSeed();
 let lastSeed = 0;
@@ -508,28 +507,26 @@ function collectAssetUris(params: UiParams): string[] {
 }
 
 async function readBytes(uri: string): Promise<Uint8Array> {
-  const cacheable = !uri.startsWith("asset://preset/");
-  const cached = cacheable ? byteCache.get(uri) : undefined;
-  if (cached) return cached;
-
-  let bytes: Uint8Array;
   if (uri.startsWith("web-file://")) {
     const file = files.get(uri);
     if (!file) throw new Error("文件已失效");
-    bytes = new Uint8Array(await file.arrayBuffer());
-  } else if (uri.startsWith("asset://font/")) {
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  if (uri.startsWith("asset://font/")) {
     const id = uri.slice("asset://font/".length);
     const manifest = await loadManifest();
     const font = manifest.fonts.find((f) => f.id === id);
     if (!font) throw new Error("字体不存在");
-    bytes = await fontBytes(font);
-  } else if (uri.startsWith("asset://image/")) {
+    return fontBytes(font);
+  }
+  if (uri.startsWith("asset://image/")) {
     const id = uri.slice("asset://image/".length);
     const manifest = await loadManifest();
     const bg = manifest.backgrounds.find((b) => b.id === id);
     if (!bg) throw new Error("背景不存在");
-    bytes = await backgroundBytes(bg);
-  } else if (uri.startsWith("asset://preset/")) {
+    return backgroundBytes(bg);
+  }
+  if (uri.startsWith("asset://preset/")) {
     const id = uri.slice("asset://preset/".length);
     const manifest = await loadManifest();
     const preset = manifest.presets.find((p) => p.id === id);
@@ -537,12 +534,9 @@ async function readBytes(uri: string): Promise<Uint8Array> {
     // 预设 JSON 随版本更新，不能进 CacheStorage（字体/背景才需要长期缓存）。
     const res = await fetch(preset.url, { cache: "no-cache" });
     if (!res.ok) throw new Error("预设加载失败");
-    bytes = new Uint8Array(await res.arrayBuffer());
-  } else {
-    bytes = await fetchAssetBytes(uri);
+    return new Uint8Array(await res.arrayBuffer());
   }
-  if (cacheable) byteCache.set(uri, bytes);
-  return bytes;
+  return fetchAssetBytes(uri);
 }
 
 async function readText(uri: string): Promise<string> {
