@@ -43,6 +43,7 @@ import {
   importDocument,
   loadPanelCollapseState,
   loadPresetFromDialog,
+  openLicenseModal,
   openTextEditor,
   resetAutoFit,
   runAutoFit,
@@ -493,8 +494,12 @@ function expandRegions(): void {
 
     <!-- ============ 主按钮行 ============ -->
     <div class="action-bar">
-      <NButton type="primary" @click="exportFiles()">导出图片</NButton>
-      <NButton type="primary" secondary @click="exportPdf()">导出 PDF</NButton>
+      <NButton type="primary" :loading="store.exportBusy" @click="exportFiles()">导出图片</NButton>
+      <NButton type="primary" secondary :loading="store.exportBusy" @click="exportPdf()">导出 PDF</NButton>
+    </div>
+    <div v-if="store.exportProgress" class="export-progress">{{ store.exportProgress }}</div>
+    <div class="license-entry">
+      <NButton text size="tiny" @click="openLicenseModal()">导出授权码…</NButton>
     </div>
 
     <TextEditorModal />
@@ -506,3 +511,15 @@ function expandRegions(): void {
     />
   </aside>
 </template>
+
+<style scoped>
+.export-progress {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--n-text-color-3, #8e9e95);
+}
+.license-entry {
+  margin-top: 2px;
+  text-align: right;
+}
+</style>

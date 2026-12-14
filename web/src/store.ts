@@ -7,7 +7,9 @@
 import { nextTick, reactive, watch } from "vue";
 import { createDiscreteApi } from "naive-ui";
 import { useDebounceFn } from "@vueuse/core";
-import { api, assetUrl, dialogs } from "@api";
+import { api, assetUrl, dialogs, resumePendingExport } from "@api";
+import { JobsError } from "./platform/web/jobs";
+import { clearLicenseKey, getLicenseKey, licenseErrorText, setLicenseKey } from "./platform/web/license";
 import { loadManifest } from "./platform/web/assets";
 import type {
   LayoutSolution,
@@ -500,6 +502,15 @@ export const store = reactive({
 
   docPages: null as string[] | null, // 文档底图逐页 PNG 路径
   docStatus: "",
+  /** 导入任务当前阶段（服务端返回的 converting/rasterizing/extracting） */
+  importStage: "",
+
+  // ---- Web 导出授权 ----
+  licenseModalOpen: false,
+  licenseModalReason: "",
+  pendingExportFormat: "" as "" | "pdf" | "png_zip",
+  exportBusy: false,
+  exportProgress: "",
 
   // ---- 预览 ----
   previewPages: [] as { url: string; width: number; height: number }[],
@@ -1773,7 +1784,10 @@ export async function importDocument(): Promise<void> {
   const extractRegions = mode === "detect";
   store.status = extractRegions ? "正在智能识别文档高亮并渲染底图…" : "正在渲染原版文档底图…";
   try {
-    const res = await api.importDocument(p, extractRegions);
+    const res = await api.importDocument(p, extractRegions, (stage) => {
+      store.importStage = stage;
+      store.status = importStageText(stage);
+    });
     if (!res.pages.length) throw new Error("未得到任何页面");
     // 新文档底图会替换旧底图：旧区域坐标全部失效，先清空再写入本次识别结果
     store.regions.splice(0);
@@ -1829,16 +1843,23 @@ export async function importDocument(): Promise<void> {
         ? `已导入文档底图（共 ${res.pages.length} 页，未检测到高亮填空标记）`
         : `已导入文档底图（共 ${res.pages.length} 页，已保留原文档全部背景与色彩）`;
     }
+    const ommlCount = res.ommlCount ?? 0;
+    if (ommlCount > 0) {
+      const note = `，检测到 ${ommlCount} 个公式（将按原样保留为底图）`;
+      store.docStatus += note;
+      store.status += note;
+    }
+    store.importStage = "";
     // 成功切换后再收起正文：失败时用户的原文字还在
     if (hadText) setParagraphs([newPara()]);
     triggerPreview();
   } catch (e) {
+    store.importStage = "";
     store.docStatus = "";
-    store.status = `导入文档失败：${e}`;
-    // DOCX 转 PDF 需要本机 Word/LibreOffice 之类，用户必须看到这个提示
+    store.status = `导入文档失败：${errorText(e)}`;
     appDialog.error({
       title: "导入文档失败",
-      content: String(e),
+      content: errorText(e),
       positiveText: "知道了",
     });
   }
@@ -2152,12 +2173,15 @@ export async function savePresetToDialog(): Promise<void> {
 // ---------------------------------------------------------------- 导出
 
 export async function exportFiles(): Promise<void> {
+  if (!requireLicense("png_zip")) return;
   const dir = await dialogs.pickFolder("选择导出目录");
   if (typeof dir !== "string") return;
+  store.exportBusy = true;
+  store.exportProgress = "准备中…";
   store.status = "导出中…";
   try {
-    const files = await api.exportFiles(buildParams(), dir);
-    store.status = `已导出 ${files.length} 个文件到 ${dir}`;
+    const files = await api.exportFiles(buildParams(), dir, exportProgress);
+    store.status = `已导出 ${files.join("、")}`;
     markExported();
     if (store.errorSource === "export") {
       store.errorBanner = "";
@@ -2165,20 +2189,23 @@ export async function exportFiles(): Promise<void> {
       store.errorSource = "";
     }
   } catch (e) {
-    store.status = `导出失败：${e}`;
-    store.errorBanner = `导出失败：${e}`;
-    store.errorKind = "other";
-    store.errorSource = "export";
+    handleExportError(e, "导出图片失败");
+  } finally {
+    store.exportBusy = false;
+    store.exportProgress = "";
   }
 }
 
 export async function exportPdf(): Promise<void> {
+  if (!requireLicense("pdf")) return;
   const path = await dialogs.savePdf();
   if (typeof path !== "string") return;
+  store.exportBusy = true;
+  store.exportProgress = "准备中…";
   store.status = "导出中…";
   try {
-    await api.exportPdf(buildParams(), path);
-    store.status = `PDF 已导出：${path}`;
+    await api.exportPdf(buildParams(), path, exportProgress);
+    store.status = "PDF 已导出";
     markExported();
     if (store.errorSource === "export") {
       store.errorBanner = "";
@@ -2186,11 +2213,105 @@ export async function exportPdf(): Promise<void> {
       store.errorSource = "";
     }
   } catch (e) {
-    store.status = `导出 PDF 失败：${e}`;
-    store.errorBanner = `导出 PDF 失败：${e}`;
-    store.errorKind = "other";
-    store.errorSource = "export";
+    handleExportError(e, "导出 PDF 失败");
+  } finally {
+    store.exportBusy = false;
+    store.exportProgress = "";
   }
+}
+
+function exportProgress(message: string): void {
+  store.exportProgress = message;
+  store.status = `导出中：${message}`;
+}
+
+function requireLicense(format: "pdf" | "png_zip"): boolean {
+  if (getLicenseKey()) return true;
+  store.pendingExportFormat = format;
+  store.licenseModalReason = "导出需要授权码，输入后将自动继续导出。";
+  store.licenseModalOpen = true;
+  return false;
+}
+
+export function openLicenseModal(): void {
+  store.licenseModalReason = "";
+  store.licenseModalOpen = true;
+}
+
+export function closeLicenseModal(): void {
+  store.licenseModalOpen = false;
+  store.licenseModalReason = "";
+  store.pendingExportFormat = "";
+}
+
+export function saveLicenseKeyAndResume(key: string): void {
+  const trimmed = key.trim();
+  if (!trimmed) return;
+  setLicenseKey(trimmed);
+  const format = store.pendingExportFormat;
+  store.licenseModalOpen = false;
+  store.licenseModalReason = "";
+  store.pendingExportFormat = "";
+  store.status = "授权码已保存";
+  if (format === "pdf") void exportPdf();
+  else if (format === "png_zip") void exportFiles();
+}
+
+export function forgetLicenseKey(): void {
+  clearLicenseKey();
+  store.licenseModalOpen = false;
+  store.pendingExportFormat = "";
+  store.status = "已清除授权码";
+}
+
+export async function resumePendingExportIfAny(): Promise<void> {
+  store.exportBusy = true;
+  try {
+    const name = await resumePendingExport(exportProgress);
+    if (name) {
+      store.status = `已恢复导出：${name}`;
+      markExported();
+    }
+  } catch (e) {
+    handleExportError(e, "恢复导出失败");
+  } finally {
+    store.exportBusy = false;
+    store.exportProgress = "";
+  }
+}
+
+function handleExportError(e: unknown, prefix: string): void {
+  const text = errorText(e);
+  store.status = `${prefix}：${text}`;
+  store.errorBanner = `${prefix}：${text}`;
+  store.errorKind = "other";
+  store.errorSource = "export";
+  if (e instanceof JobsError && e.code.startsWith("KEY")) {
+    store.licenseModalReason = "授权码无效或不可用，请检查后重试。";
+    store.licenseModalOpen = true;
+  }
+}
+
+function importStageText(stage: string): string {
+  switch (stage) {
+    case "queued":
+      return "导入任务排队中…";
+    case "converting":
+      return "正在转换文档（DOCX → PDF）…";
+    case "rasterizing":
+      return "正在渲染文档底图…";
+    case "extracting":
+      return "正在识别高亮填空区域…";
+    case "downloading":
+      return "正在下载底图…";
+    default:
+      return "正在处理文档…";
+  }
+}
+
+function errorText(e: unknown): string {
+  if (e instanceof JobsError) return licenseErrorText(e.code, e.message);
+  return e instanceof Error ? e.message : String(e);
 }
 
 // ---------------------------------------------------------------- 逐段编辑器

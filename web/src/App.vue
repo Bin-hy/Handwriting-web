@@ -9,6 +9,7 @@ import AboutModal from "./components/AboutModal.vue";
 import HelpModal from "./components/HelpModal.vue";
 import UpdateModal from "./components/UpdateModal.vue";
 import FirstRunModal from "./components/FirstRunModal.vue";
+import LicenseKeyModal from "./components/LicenseKeyModal.vue";
 import {
   APP_VERSION,
   buildParams,
@@ -30,6 +31,7 @@ import {
   openHelpModal,
   openOnboarding,
   refreshPresets,
+  resumePendingExportIfAny,
   scheduleRender,
   setShapeMode,
   setThemePreference,
@@ -131,6 +133,7 @@ onMounted(async () => {
   // 首次引导打开时不叠加更新弹窗，避免首屏两个模态框打架
   if (!store.onboardingOpen) void startupCheckUpdate();
   await doRender();
+  void resumePendingExportIfAny();
 });
 
 
@@ -250,6 +253,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
         <HelpModal />
         <AboutModal />
         <UpdateModal />
+        <LicenseKeyModal />
         <FirstRunModal />
       </NMessageProvider>
     </NDialogProvider>

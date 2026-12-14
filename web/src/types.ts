@@ -23,6 +23,8 @@ export interface DocxImportOutput {
 export interface DocumentImportResult {
   pages: string[];
   regions: UiRegion[];
+  /** DOCX 内 OMML 公式数量（0 = 无公式） */
+  ommlCount?: number;
 }
 
 export interface UiParagraph {
