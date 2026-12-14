@@ -118,17 +118,17 @@ async function loadResource(
 ): Promise<Uint8Array> {
   const cached = await readPersistent(url);
   if (cached) {
-    try {
-      await verifySha256(cached, expectedSha256, url);
+    if (await verifySha256(cached, expectedSha256)) {
       memoryPut(url, cached);
       return cached;
-    } catch {
-      await deletePersistent(url);
     }
+    await deletePersistent(url);
   }
 
   const bytes = await fetchStreaming(url, label);
-  await verifySha256(bytes, expectedSha256, url);
+  if (!(await verifySha256(bytes, expectedSha256))) {
+    throw new Error(`资源校验失败：${url}`);
+  }
   memoryPut(url, bytes);
   await writePersistent(url, bytes);
   return bytes;
@@ -284,8 +284,10 @@ export function findBackground(manifest: AssetManifest, id: string): BackgroundA
   return manifest.backgrounds.find((b) => b.id === id);
 }
 
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes.slice().buffer);
+async function sha256Hex(bytes: Uint8Array): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return null;
+  const digest = await subtle.digest("SHA-256", bytes.slice().buffer);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
@@ -294,11 +296,10 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 async function verifySha256(
   bytes: Uint8Array,
   expectedSha256: string | undefined,
-  url: string,
-): Promise<void> {
-  if (!expectedSha256) return;
+): Promise<boolean> {
+  if (!expectedSha256) return true;
   const actual = await sha256Hex(bytes);
-  if (actual !== expectedSha256.toLowerCase()) {
-    throw new Error(`资源校验失败：${url}`);
-  }
+  // 非安全上下文没有 WebCrypto，跳过校验让资源仍可加载。
+  if (actual === null) return true;
+  return actual === expectedSha256.toLowerCase();
 }
