@@ -33,8 +33,24 @@ services:
     env_file: .env
     environment:
       REDIS_URL: ${REDIS_URL}
+      IMPORT_WORK_DIR: /work
+    volumes:
+      - import-work:/work
     depends_on:
       - handwriting-api
+      - import-rasterizer
+    restart: unless-stopped
+
+  import-rasterizer:
+    build:
+      context: ../..
+      dockerfile: Handwriting-sim-web/deploy/import-rasterizer.Dockerfile
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - import-work:/work
     restart: unless-stopped
 
   caddy:
@@ -47,3 +63,6 @@ services:
       - license-service
       - handwriting-api
     restart: unless-stopped
+
+volumes:
+  import-work:

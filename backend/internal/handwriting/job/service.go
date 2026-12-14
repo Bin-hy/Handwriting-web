@@ -59,8 +59,10 @@ type Service struct {
 }
 
 var (
-	ErrNotReady       = errors.New("job is not ready")
-	ErrAssetsNotFound = errors.New("some assets were not found")
+	ErrNotReady         = errors.New("job is not ready")
+	ErrAssetsNotFound   = errors.New("some assets were not found")
+	ErrInvalidFormat    = errors.New("format must be pdf or png_zip")
+	ErrInvalidParamsFmt = errors.New("params_format must be ui or handwriting")
 )
 
 func New(st Store, assets AssetStore, license License, publisher Publisher, objects Objects, productID string, maxPages int, pdfTTL time.Duration) *Service {
@@ -71,21 +73,31 @@ func New(st Store, assets AssetStore, license License, publisher Publisher, obje
 	}
 }
 
+type AssetBinding struct {
+	AssetID string `json:"asset_id"`
+	URI     string `json:"uri"`
+}
+
 type CreateExportRequest struct {
 	Key            string          `json:"key"`
 	IdempotencyKey string          `json:"idempotency_key"`
 	Pages          int             `json:"pages"`
 	Seed           uint64          `json:"seed"`
+	Format         string          `json:"format"`
+	ParamsFormat   string          `json:"params_format"`
 	Params         json.RawMessage `json:"params"`
+	Assets         []AssetBinding  `json:"assets"`
 	AssetIDs       []string        `json:"asset_ids"`
 	IP             string          `json:"-"`
 	UserAgent      string          `json:"-"`
 }
 
 type jobInput struct {
-	Params json.RawMessage      `json:"params"`
-	Seed   uint64               `json:"seed"`
-	Assets []domain.RenderAsset `json:"assets"`
+	Params       json.RawMessage      `json:"params"`
+	Seed         uint64               `json:"seed"`
+	Format       string               `json:"format"`
+	ParamsFormat string               `json:"params_format"`
+	Assets       []domain.RenderAsset `json:"assets"`
 }
 
 func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*domain.ExportJob, error) {
@@ -98,6 +110,20 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 	if len(req.Params) == 0 || !json.Valid(req.Params) {
 		return nil, fmt.Errorf("params must be valid JSON")
 	}
+	format := req.Format
+	if format == "" {
+		format = "pdf"
+	}
+	if format != "pdf" && format != "png_zip" {
+		return nil, ErrInvalidFormat
+	}
+	paramsFormat := req.ParamsFormat
+	if paramsFormat == "" {
+		paramsFormat = "handwriting"
+	}
+	if paramsFormat != "ui" && paramsFormat != "handwriting" {
+		return nil, ErrInvalidParamsFmt
+	}
 
 	existing, err := s.store.GetJobByIdempotency(ctx, s.productID, req.IdempotencyKey)
 	if err == nil {
@@ -107,16 +133,46 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 		return nil, fmt.Errorf("find existing job: %w", err)
 	}
 
-	assetIDs := uniqueStrings(req.AssetIDs)
-	assets, err := s.assets.GetAssetsByIDs(ctx, s.productID, assetIDs)
+	lookupIDs := make([]string, 0, len(req.Assets)+len(req.AssetIDs))
+	for _, b := range req.Assets {
+		lookupIDs = append(lookupIDs, b.AssetID)
+	}
+	lookupIDs = append(lookupIDs, req.AssetIDs...)
+	assets, err := s.assets.GetAssetsByIDs(ctx, s.productID, uniqueStrings(lookupIDs))
 	if err != nil {
 		return nil, fmt.Errorf("load assets: %w", err)
 	}
-	if len(assets) != len(assetIDs) {
-		return nil, ErrAssetsNotFound
-	}
-	renderAssets := make([]domain.RenderAsset, 0, len(assets))
+	byID := make(map[string]*domain.Asset, len(assets))
 	for _, a := range assets {
+		byID[a.ID] = a
+	}
+	renderAssets := make([]domain.RenderAsset, 0, len(req.Assets)+len(req.AssetIDs))
+	bound := make(map[string]struct{}, len(req.Assets))
+	for _, b := range req.Assets {
+		if b.AssetID == "" || b.URI == "" {
+			return nil, ErrAssetsNotFound
+		}
+		a, ok := byID[b.AssetID]
+		if !ok {
+			return nil, ErrAssetsNotFound
+		}
+		url, err := s.objects.PresignGet(ctx, a.ObjectKey, 2*time.Hour)
+		if err != nil {
+			return nil, fmt.Errorf("presign asset: %w", err)
+		}
+		renderAssets = append(renderAssets, domain.RenderAsset{
+			Kind: a.Kind, ObjectKey: a.ObjectKey, URL: url, SHA256: hex.EncodeToString(a.SHA256), URI: b.URI,
+		})
+		bound[b.AssetID] = struct{}{}
+	}
+	for _, id := range uniqueStrings(req.AssetIDs) {
+		if _, ok := bound[id]; ok {
+			continue
+		}
+		a, ok := byID[id]
+		if !ok {
+			return nil, ErrAssetsNotFound
+		}
 		url, err := s.objects.PresignGet(ctx, a.ObjectKey, 2*time.Hour)
 		if err != nil {
 			return nil, fmt.Errorf("presign asset: %w", err)
@@ -133,14 +189,16 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 		return nil, err
 	}
 
-	objectKey := pdfObjectKey(s.productID, now, jobID)
+	objectKey := objectKeyFor(s.productID, now, jobID, format)
 	uploadURL, err := s.objects.PresignPut(ctx, objectKey, 2*time.Hour)
 	if err != nil {
 		_ = s.license.Release(ctx, reservation.ReservationID, "presign upload failed")
 		return nil, fmt.Errorf("presign upload: %w", err)
 	}
 
-	input, err := json.Marshal(jobInput{Params: req.Params, Seed: req.Seed, Assets: renderAssets})
+	input, err := json.Marshal(jobInput{
+		Params: req.Params, Seed: req.Seed, Format: format, ParamsFormat: paramsFormat, Assets: renderAssets,
+	})
 	if err != nil {
 		_ = s.license.Release(ctx, reservation.ReservationID, "marshal job input failed")
 		return nil, err
@@ -148,7 +206,7 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 	j := &domain.ExportJob{
 		ID: jobID, ProductID: s.productID, ReservationID: reservation.ReservationID,
 		KeyPrefix: reservation.KeyPrefix, IdempotencyKey: req.IdempotencyKey,
-		Status: domain.JobQueued, Pages: req.Pages, InputJSON: input,
+		Status: domain.JobQueued, Pages: req.Pages, Format: format, InputJSON: input,
 		CreatedAt: now, QueuedAt: &now,
 	}
 	expires := now.Add(s.pdfTTL)
@@ -160,6 +218,7 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 
 	msg := domain.RenderJobMessage{
 		JobID: jobID, ProductID: s.productID, Seed: req.Seed, Pages: req.Pages,
+		Format: format, ParamsFormat: paramsFormat,
 		Attempt: 0, Assets: renderAssets, Params: req.Params,
 		PDFObjectKey: objectKey, PDFUploadURL: uploadURL,
 	}
@@ -279,20 +338,39 @@ func (s *Service) buildMessage(ctx context.Context, j *domain.ExportJob, attempt
 		a.URL = url
 		assets = append(assets, a)
 	}
-	key := pdfObjectKey(j.ProductID, j.CreatedAt, j.ID)
+	key := objectKeyFor(j.ProductID, j.CreatedAt, j.ID, exportFormat(j, input.Format))
 	uploadURL, err := s.objects.PresignPut(ctx, key, 2*time.Hour)
 	if err != nil {
 		return nil, fmt.Errorf("presign upload: %w", err)
 	}
+	paramsFormat := input.ParamsFormat
+	if paramsFormat == "" {
+		paramsFormat = "handwriting"
+	}
 	return &domain.RenderJobMessage{
 		JobID: j.ID, ProductID: j.ProductID, Seed: input.Seed, Pages: j.Pages,
+		Format: exportFormat(j, input.Format), ParamsFormat: paramsFormat,
 		Attempt: attempt, Assets: assets, Params: input.Params,
 		PDFObjectKey: key, PDFUploadURL: uploadURL,
 	}, nil
 }
 
-func pdfObjectKey(productID string, at time.Time, jobID string) string {
-	return fmt.Sprintf("pdf/%s/%s/%s.pdf", productID, at.Format("2006/01"), jobID)
+func exportFormat(j *domain.ExportJob, inputFormat string) string {
+	if j.Format != "" {
+		return j.Format
+	}
+	if inputFormat != "" {
+		return inputFormat
+	}
+	return "pdf"
+}
+
+func objectKeyFor(productID string, at time.Time, jobID, format string) string {
+	ext := "pdf"
+	if format == "png_zip" {
+		ext = "zip"
+	}
+	return fmt.Sprintf("exports/%s/%s/%s.%s", productID, at.Format("2006/01"), jobID, ext)
 }
 
 func uniqueStrings(in []string) []string {

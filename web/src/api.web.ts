@@ -22,6 +22,18 @@ import {
   reportAssetProgress,
 } from "./platform/web/assets";
 import { RenderClient } from "./platform/web/renderClient";
+import {
+  JobsError,
+  createExport,
+  createImport,
+  downloadRemote,
+  fetchPageBlob,
+  uploadAsset,
+  waitExport,
+  waitImport,
+  type ExportJob,
+} from "./platform/web/jobs";
+import { getLicenseKey, licenseErrorText } from "./platform/web/license";
 
 export const assetUrl = (path: string): string => path;
 
@@ -30,6 +42,7 @@ const registered = new Set<string>();
 const byteCache = new Map<string, Uint8Array>();
 let client: RenderClient | null = null;
 let currentSeed = randomSeed();
+let lastSeed = 0;
 let lastUrls: string[] = [];
 
 function getClient(): RenderClient {
@@ -59,6 +72,7 @@ export const api = {
   async renderPreview(params: UiParams): Promise<PngPage[]> {
     await ensureAssets(params);
     const seed = nextSeed();
+    lastSeed = seed;
     const out = await getClient().renderPreview(params, seed);
     for (const url of lastUrls) URL.revokeObjectURL(url);
     lastUrls = out.pages.map((p) =>
@@ -72,8 +86,13 @@ export const api = {
     }));
   },
 
-  async exportFiles(_params: UiParams, _dir: string): Promise<string[]> {
-    throw new Error("Web 导出服务尚未接入（T6）");
+  async exportFiles(
+    params: UiParams,
+    _dir: string,
+    onProgress?: (message: string) => void,
+  ): Promise<string[]> {
+    const name = await runExport(params, "png_zip", onProgress);
+    return [name];
   },
 
   /** 本地 WASM 标定字体/底稿并解算布局。 */
@@ -91,8 +110,16 @@ export const api = {
     });
   },
 
-  async exportPdf(_params: UiParams, _path: string): Promise<void> {
-    throw new Error("Web 导出服务尚未接入（T6）");
+  async exportPdf(
+    params: UiParams,
+    _path: string,
+    onProgress?: (message: string) => void,
+  ): Promise<void> {
+    await runExport(params, "pdf", onProgress);
+  },
+
+  lastPreviewSeed(): number {
+    return lastSeed;
   },
 
   async importDocx(path: string, fontSize: number): Promise<DocxImportOutput> {
@@ -102,8 +129,38 @@ export const api = {
     return getClient().parseDocx(bytes, fontSize);
   },
 
-  async importDocument(_path: string, _extractRegions?: boolean): Promise<DocumentImportResult> {
-    throw new Error("Web 文档底图导入尚未接入（T5）");
+  async importDocument(
+    path: string,
+    extractRegions?: boolean,
+    onProgress?: (stage: string) => void,
+  ): Promise<DocumentImportResult> {
+    const file = files.get(path);
+    if (!file) throw new Error("文件已失效，请重新选择");
+    const created = await createImport(file, file.name, !!extractRegions);
+    onProgress?.("queued");
+    const job = await waitImport(created.id, (update) => {
+      if (update.stage) onProgress?.(update.stage);
+    });
+    if (job.status === "failed") {
+      throw new JobsError(
+        job.errorCode || "CONVERT_FAILED",
+        licenseErrorText(job.errorCode, job.errorMessage || undefined),
+      );
+    }
+    const pageUrls = job.pages ?? [];
+    if (!pageUrls.length) throw new Error("未得到任何页面");
+    onProgress?.("downloading");
+    const pages: string[] = [];
+    for (let index = 0; index < pageUrls.length; index += 1) {
+      const blob = await fetchPageBlob(pageUrls[index].url);
+      const name = `page-${String(index + 1).padStart(3, "0")}.png`;
+      pages.push(registerFile(new File([blob], name, { type: "image/png" })));
+    }
+    return {
+      pages,
+      regions: job.regions ?? [],
+      ommlCount: job.ommlCount ?? 0,
+    };
   },
 
   async listPresets(): Promise<PresetItem[]> {
@@ -225,6 +282,146 @@ export const api = {
     }));
   },
 };
+
+function assetKind(uri: string): "font" | "background" {
+  const lower = uri.toLowerCase();
+  return lower.includes("//font/") || /\.(ttf|ttc|otf)(\?|$)/.test(lower) ? "font" : "background";
+}
+
+function assetFileName(uri: string, kind: "font" | "background", index: number): string {
+  const raw = decodeURIComponent(uri.split("/").pop() || "");
+  const base = raw.replace(/[^A-Za-z0-9._-]/g, "").slice(-48);
+  if (base && /\.[A-Za-z0-9]+$/.test(base)) return base;
+  return `${kind}-${index}${kind === "font" ? ".ttf" : ".png"}`;
+}
+
+const PENDING_EXPORT_KEY = "hw.pendingExport";
+const PENDING_EXPORT_TTL_MS = 15 * 60 * 1000;
+
+interface PendingExport {
+  id: string;
+  format: "pdf" | "png_zip";
+  at: number;
+}
+
+function readPendingExport(): PendingExport | null {
+  try {
+    const raw = localStorage.getItem(PENDING_EXPORT_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<PendingExport>;
+    if (!value.id) return null;
+    if (Date.now() - Number(value.at ?? 0) > PENDING_EXPORT_TTL_MS) {
+      localStorage.removeItem(PENDING_EXPORT_KEY);
+      return null;
+    }
+    return {
+      id: value.id,
+      format: value.format === "png_zip" ? "png_zip" : "pdf",
+      at: Number(value.at ?? 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingExport(): void {
+  try {
+    localStorage.removeItem(PENDING_EXPORT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+async function finishExport(
+  job: ExportJob,
+  format: "pdf" | "png_zip",
+  onProgress?: (message: string) => void,
+): Promise<string> {
+  if (job.status === "failed") {
+    throw new JobsError(
+      job.error_code || "RENDER_FAILED",
+      licenseErrorText(job.error_code, job.error_message || undefined),
+    );
+  }
+  if (!job.download_url) throw new JobsError("INTERNAL", "服务未返回下载地址");
+  onProgress?.(format === "png_zip" ? "下载压缩包…" : "下载 PDF…");
+  const fileName = job.file_name || (format === "png_zip" ? "handwrite-png.zip" : "handwrite.pdf");
+  await downloadRemote(job.download_url, fileName);
+  return fileName;
+}
+
+async function runExport(
+  params: UiParams,
+  format: "pdf" | "png_zip",
+  onProgress?: (message: string) => void,
+): Promise<string> {
+  const key = getLicenseKey();
+  if (!key) throw new JobsError("MISSING_KEY", "请先输入授权码");
+  onProgress?.("准备字体与底图…");
+  await ensureAssets(params);
+  const bindings = [];
+  let index = 0;
+  for (const uri of collectAssetUris(params)) {
+    const kind = assetKind(uri);
+    const bytes = await readBytes(uri);
+    const { assetId } = await uploadAsset(bytes, kind, assetFileName(uri, kind, index));
+    index += 1;
+    bindings.push({ asset_id: assetId, uri });
+  }
+  const seed = lastSeed || nextSeed();
+  lastSeed = seed;
+  const pages = await getClient().pageCount(params, seed);
+  if (!pages) throw new JobsError("PAGE_LIMIT", "没有可导出的页面");
+  if (pages > 100) throw new JobsError("PAGE_LIMIT", "页数超出限制（最多 100 页）");
+
+  onProgress?.("已提交渲染任务…");
+  const created = await createExport({
+    key,
+    format,
+    params_format: "ui",
+    pages,
+    seed,
+    params,
+    assets: bindings,
+  });
+  const pending: PendingExport = { id: created.job_id, format, at: Date.now() };
+  try {
+    localStorage.setItem(PENDING_EXPORT_KEY, JSON.stringify(pending));
+  } catch {
+    // localStorage 不可用时仅本次会话轮询
+  }
+  try {
+    const job = await waitExport(created.job_id, (update) => {
+      if (update.status === "queued") onProgress?.("排队中…");
+      else if (update.status === "running") {
+        onProgress?.(format === "png_zip" ? "渲染并打包中…" : "渲染 PDF 中…");
+      }
+    });
+    return await finishExport(job, format, onProgress);
+  } finally {
+    clearPendingExport();
+  }
+}
+
+/** 页面刷新后恢复未完成的导出轮询；无待恢复任务时返回 null。 */
+export async function resumePendingExport(
+  onProgress?: (message: string) => void,
+): Promise<string | null> {
+  const pending = readPendingExport();
+  if (!pending) return null;
+  try {
+    const job = await waitExport(pending.id, (update) => {
+      if (update.status === "running") {
+        onProgress?.(pending.format === "png_zip" ? "渲染并打包中…" : "渲染 PDF 中…");
+      }
+    });
+    return await finishExport(job, pending.format, onProgress);
+  } catch (err) {
+    clearPendingExport();
+    if (err instanceof JobsError && err.code === "NOT_FOUND") return null;
+    throw err;
+  }
+}
 
 export const dialogs = {
   pickFont: () => pickFile(".ttf,.ttc,.otf"),
