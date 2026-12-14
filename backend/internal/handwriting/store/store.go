@@ -18,7 +18,7 @@ func New(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
-const jobColumns = `id, product_id, reservation_id, key_prefix, idempotency_key, status, pages,
+const jobColumns = `id, product_id, reservation_id, key_prefix, idempotency_key, status, pages, format,
 input_json, error_code, error_message, pdf_object_key, pdf_size_bytes, worker_id, attempts,
 created_at, queued_at, started_at, finished_at, expires_at`
 
@@ -41,7 +41,7 @@ func scanJob(row rowScanner) (*domain.ExportJob, error) {
 		expiresAt  sql.NullTime
 	)
 	if err := row.Scan(&j.ID, &j.ProductID, &j.ReservationID, &j.KeyPrefix, &j.IdempotencyKey,
-		&status, &j.Pages, &j.InputJSON, &errCode, &errMessage, &pdfKey, &pdfSize, &workerID,
+		&status, &j.Pages, &j.Format, &j.InputJSON, &errCode, &errMessage, &pdfKey, &pdfSize, &workerID,
 		&j.Attempts, &j.CreatedAt, &queuedAt, &startedAt, &finishedAt, &expiresAt); err != nil {
 		return nil, err
 	}
@@ -87,10 +87,10 @@ func scanJob(row rowScanner) (*domain.ExportJob, error) {
 
 func (s *Store) CreateJob(ctx context.Context, j *domain.ExportJob) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO export_jobs
-		(id, product_id, reservation_id, key_prefix, idempotency_key, status, pages, input_json,
-		created_at, queued_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(id, product_id, reservation_id, key_prefix, idempotency_key, status, pages, format, input_json,
+		created_at, queued_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		j.ID, j.ProductID, j.ReservationID, j.KeyPrefix, j.IdempotencyKey, string(j.Status),
-		j.Pages, j.InputJSON, j.CreatedAt, j.QueuedAt, nullTime(j.ExpiresAt))
+		j.Pages, j.Format, j.InputJSON, j.CreatedAt, j.QueuedAt, nullTime(j.ExpiresAt))
 	return err
 }
 

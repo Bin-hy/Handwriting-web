@@ -11,6 +11,7 @@ import (
 
 	"handwriting/web/backend/internal/handwriting/api"
 	"handwriting/web/backend/internal/handwriting/assets"
+	"handwriting/web/backend/internal/handwriting/importjob"
 	"handwriting/web/backend/internal/handwriting/job"
 	"handwriting/web/backend/internal/handwriting/reconcile"
 	"handwriting/web/backend/internal/handwriting/render"
@@ -73,6 +74,8 @@ func main() {
 	assetSvc := assets.New(hw, objects, cfg.ProductID, cfg.AssetTTL)
 	publisher := render.NewPublisher(rdb, cfg.RenderJobStream)
 	jobSvc := job.New(hw, hw, licenseClient, publisher, objects, cfg.ProductID, cfg.DefaultMaxPagesPerJob, cfg.PDFTTL)
+	importPublisher := importjob.NewPublisher(rdb, cfg.ImportJobStream)
+	importSvc := importjob.New(hw, objects, importPublisher, cfg.ProductID, cfg.ImportMaxBytes, cfg.ImportMaxPages, cfg.ImportPageTTL)
 
 	hostname, _ := os.Hostname()
 	consumerName := fmt.Sprintf("%s-%d", hostname, os.Getpid())
@@ -83,11 +86,20 @@ func main() {
 			stop()
 		}
 	}()
+	importConsumer := render.NewImportResultConsumer(rdb, cfg.ImportResultStream, "handwriting-api-imports",
+		consumerName+"-import", log, importSvc.HandleResult)
+	go func() {
+		if err := importConsumer.Run(ctx); err != nil && ctx.Err() == nil {
+			log.Error("import result consumer stopped", "error", err)
+			stop()
+		}
+	}()
 
-	reconciler := reconcile.New(hw, licenseClient, objects, log)
+	reconciler := reconcile.New(hw, licenseClient, importSvc, objects, log)
 	go reconciler.Run(ctx)
 
-	handler := api.NewRouter(api.NewHandlers(assetSvc, jobSvc, cfg.PublicAPIBase, cfg.FontCDNBase, fontProvider), rdb, cfg.HandwritingAllowedOrigins, 120)
+	handler := api.NewRouter(api.NewHandlers(assetSvc, jobSvc, importSvc, cfg.PublicAPIBase, cfg.FontCDNBase, fontProvider,
+		cfg.ImportMaxBytes, cfg.ImportRateLimitPerHour), rdb, cfg.HandwritingAllowedOrigins, 120)
 	root := http.NewServeMux()
 	root.Handle("/readyz", health.ReadyHandler(
 		func(ctx context.Context) error { return db.PingContext(ctx) },

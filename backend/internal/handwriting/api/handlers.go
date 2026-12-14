@@ -15,30 +15,46 @@ import (
 
 	"handwriting/web/backend/internal/handwriting/assets"
 	"handwriting/web/backend/internal/handwriting/domain"
+	"handwriting/web/backend/internal/handwriting/importjob"
 	"handwriting/web/backend/internal/handwriting/job"
 	licensesvc "handwriting/web/backend/internal/license/service"
 	"handwriting/web/backend/internal/platform/httpx"
 )
 
+type ImportService interface {
+	CreateImport(ctx context.Context, req importjob.CreateImportRequest) (*domain.ImportJob, error)
+	GetImport(ctx context.Context, id string) (*domain.ImportJob, error)
+	PageURLs(ctx context.Context, j *domain.ImportJob) ([]importjob.PageURL, error)
+}
+
 type Handlers struct {
-	assets      *assets.Service
-	jobs        *job.Service
-	publicBase  string
-	fontCDNBase string
-	fonts       FontManifestProvider
+	assets         *assets.Service
+	jobs           *job.Service
+	imports        ImportService
+	publicBase     string
+	fontCDNBase    string
+	fonts          FontManifestProvider
+	importMaxBytes int
+	importLimiter  *ipLimiter
+	importWindow   time.Duration
 }
 
 type FontManifestProvider interface {
 	Get(ctx context.Context) (json.RawMessage, int64, error)
 }
 
-func NewHandlers(assetSvc *assets.Service, jobSvc *job.Service, publicBase, fontCDNBase string, fonts FontManifestProvider) *Handlers {
+func NewHandlers(assetSvc *assets.Service, jobSvc *job.Service, importSvc ImportService,
+	publicBase, fontCDNBase string, fonts FontManifestProvider, importMaxBytes, importRateLimit int) *Handlers {
 	return &Handlers{
-		assets:      assetSvc,
-		jobs:        jobSvc,
-		publicBase:  strings.TrimRight(publicBase, "/"),
-		fontCDNBase: strings.TrimRight(fontCDNBase, "/"),
-		fonts:       fonts,
+		assets:         assetSvc,
+		jobs:           jobSvc,
+		imports:        importSvc,
+		publicBase:     strings.TrimRight(publicBase, "/"),
+		fontCDNBase:    strings.TrimRight(fontCDNBase, "/"),
+		fonts:          fonts,
+		importMaxBytes: importMaxBytes,
+		importLimiter:  newIPLimiter(importRateLimit, time.Hour),
+		importWindow:   time.Hour,
 	}
 }
 
@@ -77,6 +93,8 @@ type exportResponse struct {
 	JobID        string     `json:"job_id"`
 	Status       string     `json:"status"`
 	Pages        int        `json:"pages"`
+	Format       string     `json:"format"`
+	FileName     string     `json:"file_name"`
 	ErrorCode    *string    `json:"error_code,omitempty"`
 	ErrorMessage *string    `json:"error_message,omitempty"`
 	PDFSizeBytes *int64     `json:"pdf_size_bytes,omitempty"`
@@ -86,8 +104,16 @@ type exportResponse struct {
 }
 
 func toExportResponse(j *domain.ExportJob, downloadURL string) exportResponse {
+	format := j.Format
+	if format == "" {
+		format = "pdf"
+	}
+	name := "handwrite.pdf"
+	if format == "png_zip" {
+		name = "handwrite-png.zip"
+	}
 	return exportResponse{
-		JobID: j.ID, Status: string(j.Status), Pages: j.Pages,
+		JobID: j.ID, Status: string(j.Status), Pages: j.Pages, Format: format, FileName: name,
 		ErrorCode: j.ErrorCode, ErrorMessage: j.ErrorMessage, PDFSizeBytes: j.PDFSizeBytes,
 		CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt, DownloadURL: downloadURL,
 	}
@@ -190,6 +216,10 @@ func writeExportError(w http.ResponseWriter, err error) {
 		httpx.Error(w, http.StatusConflict, "IDEMPOTENCY_CONFLICT", "幂等键冲突")
 	case errors.Is(err, job.ErrAssetsNotFound):
 		httpx.Error(w, http.StatusBadRequest, "ASSETS_NOT_FOUND", "部分资产不存在")
+	case errors.Is(err, job.ErrInvalidFormat):
+		httpx.Error(w, http.StatusBadRequest, "INVALID_FORMAT", "导出格式仅支持 pdf 或 png_zip")
+	case errors.Is(err, job.ErrInvalidParamsFmt):
+		httpx.Error(w, http.StatusBadRequest, "INVALID_PARAMS_FORMAT", "参数格式无效")
 	default:
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "服务内部错误")
 	}

@@ -65,6 +65,13 @@ type Config struct {
 	RenderJobStream    string
 	RenderResultStream string
 
+	ImportJobStream        string
+	ImportResultStream     string
+	ImportMaxBytes         int
+	ImportMaxPages         int
+	ImportPageTTL          time.Duration
+	ImportRateLimitPerHour int
+
 	PDFTTL   time.Duration
 	AssetTTL time.Duration
 
@@ -93,6 +100,12 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		AdminSessionTTL:           8 * time.Hour,
 		RenderJobStream:           "render:jobs",
 		RenderResultStream:        "render:results",
+		ImportJobStream:           "import:jobs",
+		ImportResultStream:        "import:results",
+		ImportMaxBytes:            30 << 20,
+		ImportMaxPages:            100,
+		ImportPageTTL:             24 * time.Hour,
+		ImportRateLimitPerHour:    60,
 		PDFTTL:                    24 * time.Hour,
 		AssetTTL:                  7 * 24 * time.Hour,
 		DefaultDailyExportCap:     20,
@@ -199,6 +212,12 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		optional("PUBLIC_API_BASE", "", &cfg.PublicAPIBase)
 		optional("FONT_CDN_BASE", "", &cfg.FontCDNBase)
 		optionalInt("FONT_MANIFEST_REFRESH_SECONDS", 60, &cfg.FontManifestRefreshSec)
+		optional("IMPORT_JOB_STREAM", "import:jobs", &cfg.ImportJobStream)
+		optional("IMPORT_RESULT_STREAM", "import:results", &cfg.ImportResultStream)
+		optionalInt("IMPORT_MAX_BYTES", 30<<20, &cfg.ImportMaxBytes)
+		optionalInt("IMPORT_MAX_PAGES", 100, &cfg.ImportMaxPages)
+		optionalHours("IMPORT_PAGE_TTL_HOURS", 24*time.Hour, &cfg.ImportPageTTL)
+		optionalInt("IMPORT_RATE_LIMIT_PER_HOUR", 60, &cfg.ImportRateLimitPerHour)
 		required("S3_ENDPOINT", &cfg.S3Endpoint)
 		required("S3_BUCKET", &cfg.S3Bucket)
 		required("S3_ACCESS_KEY", &cfg.S3AccessKey)
@@ -286,6 +305,12 @@ func DefaultForTest() *Config {
 		AdminSessionTTL:           8 * time.Hour,
 		RenderJobStream:           "render:jobs",
 		RenderResultStream:        "render:results",
+		ImportJobStream:           "import:jobs",
+		ImportResultStream:        "import:results",
+		ImportMaxBytes:            30 << 20,
+		ImportMaxPages:            100,
+		ImportPageTTL:             24 * time.Hour,
+		ImportRateLimitPerHour:    60,
 		PDFTTL:                    24 * time.Hour,
 		AssetTTL:                  7 * 24 * time.Hour,
 		DefaultDailyExportCap:     20,

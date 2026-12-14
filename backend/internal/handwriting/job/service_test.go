@@ -190,6 +190,77 @@ func TestCreateExport(t *testing.T) {
 	}
 }
 
+func TestCreateExportFormats(t *testing.T) {
+	svc, st, _, pub, _ := newJobFixture()
+	req := CreateExportRequest{
+		Key: "k", IdempotencyKey: "idem-default", Pages: 1, Params: json.RawMessage(`{}`),
+	}
+	j, err := svc.CreateExport(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Format != "pdf" || pub.messages[0].Format != "pdf" || pub.messages[0].ParamsFormat != "handwriting" {
+		t.Fatalf("defaults wrong: job=%s msg=%+v", j.Format, pub.messages[0])
+	}
+	if got := pub.messages[0].PDFObjectKey; got[len(got)-4:] != ".pdf" {
+		t.Fatalf("object key = %s", got)
+	}
+
+	req.IdempotencyKey = "idem-png"
+	req.Format = "png_zip"
+	req.ParamsFormat = "ui"
+	j, err = svc.CreateExport(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Format != "png_zip" || pub.messages[1].Format != "png_zip" || pub.messages[1].ParamsFormat != "ui" {
+		t.Fatalf("png job wrong: job=%s msg=%+v", j.Format, pub.messages[1])
+	}
+	if got := pub.messages[1].PDFObjectKey; got[len(got)-4:] != ".zip" {
+		t.Fatalf("object key = %s", got)
+	}
+	if len(st.jobs) != 2 {
+		t.Fatalf("jobs = %d", len(st.jobs))
+	}
+
+	req.IdempotencyKey = "idem-bad-format"
+	req.Format = "docx"
+	if _, err := svc.CreateExport(context.Background(), req); !errors.Is(err, ErrInvalidFormat) {
+		t.Fatalf("error = %v, want ErrInvalidFormat", err)
+	}
+	req.Format = "pdf"
+	req.ParamsFormat = "words"
+	if _, err := svc.CreateExport(context.Background(), req); !errors.Is(err, ErrInvalidParamsFmt) {
+		t.Fatalf("error = %v, want ErrInvalidParamsFmt", err)
+	}
+}
+
+func TestCreateExportAssetBindings(t *testing.T) {
+	svc, _, _, pub, _ := newJobFixture()
+	_, err := svc.CreateExport(context.Background(), CreateExportRequest{
+		Key: "k", IdempotencyKey: "idem-bind", Pages: 1, Params: json.RawMessage(`{}`),
+		Assets: []AssetBinding{
+			{AssetID: "asset-1", URI: "asset://font/body"},
+			{AssetID: "asset-1", URI: "asset://font/title"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assets := pub.messages[0].Assets
+	if len(assets) != 2 || assets[0].URI != "asset://font/body" || assets[1].URI != "asset://font/title" {
+		t.Fatalf("assets = %+v", assets)
+	}
+
+	_, err = svc.CreateExport(context.Background(), CreateExportRequest{
+		Key: "k", IdempotencyKey: "idem-missing", Pages: 1, Params: json.RawMessage(`{}`),
+		Assets: []AssetBinding{{AssetID: "asset-missing", URI: "asset://font/x"}},
+	})
+	if !errors.Is(err, ErrAssetsNotFound) {
+		t.Fatalf("error = %v, want ErrAssetsNotFound", err)
+	}
+}
+
 func TestCreateExportIdempotent(t *testing.T) {
 	svc, st, lic, pub, _ := newJobFixture()
 	existing := &domain.ExportJob{ID: "job-existing", IdempotencyKey: "idem-1", Status: domain.JobQueued}
