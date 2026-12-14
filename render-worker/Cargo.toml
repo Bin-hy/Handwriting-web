@@ -3,8 +3,21 @@ name = "render-worker"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "render_worker"
+path = "src/lib.rs"
+
+[[bin]]
+name = "render-worker"
+path = "src/bin/render-worker.rs"
+
+[[bin]]
+name = "import-rasterizer"
+path = "src/bin/import-rasterizer.rs"
+
 [dependencies]
 handwrite-sim = { path = "../../Handwriting-sim-rs/crates/core" }
+handwrite-sim-api = { path = "../../Handwriting-sim-rs/crates/api" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -16,3 +29,6 @@ hex = "0.4"
 tempfile = "3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+image = "0.25"
+printpdf = { version = "0.12", default-features = false }

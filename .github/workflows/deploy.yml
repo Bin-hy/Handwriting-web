@@ -79,11 +79,13 @@ jobs:
             export IMAGE_TAG
             export BACKEND_IMAGE=handwriting-backend
             export WORKER_IMAGE=handwriting-render-worker
+            export RASTERIZER_IMAGE=handwriting-import-rasterizer
 
             printf '%s\n' '**/.git' '**/target' '**/node_modules' '**/dist' '**/mysql-data' '**/redis-data' > ../.dockerignore
 
             docker build -t "$BACKEND_IMAGE:$IMAGE_TAG" backend
             docker build -f deploy/render-worker.Dockerfile -t "$WORKER_IMAGE:$IMAGE_TAG" ..
+            docker build -f deploy/import-rasterizer.Dockerfile -t "$RASTERIZER_IMAGE:$IMAGE_TAG" ..
 
             docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.data.yml --env-file deploy/.env up -d mysql redis
             docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.data.yml --env-file deploy/.env --profile tools run --rm migrate

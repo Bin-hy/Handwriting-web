@@ -30,12 +30,27 @@ services:
   render-worker:
     image: ${WORKER_IMAGE}:${IMAGE_TAG}
     env_file: .env
+    environment:
+      IMPORT_WORK_DIR: /work
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - import-work:/work
     networks:
       - my-network
     depends_on:
       - handwriting-api
+      - import-rasterizer
+    restart: unless-stopped
+
+  import-rasterizer:
+    image: ${RASTERIZER_IMAGE}:${IMAGE_TAG}
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - import-work:/work
     restart: unless-stopped
 
   caddy:
@@ -63,3 +78,6 @@ services:
 networks:
   my-network:
     external: true
+
+volumes:
+  import-work:
