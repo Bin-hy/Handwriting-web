@@ -928,15 +928,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "handwrite-sim-api"
-version = "0.6.2"
-dependencies = [
- "handwrite-sim",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2334,7 +2325,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "handwrite-sim",
- "handwrite-sim-api",
  "hex",
  "image",
  "printpdf",

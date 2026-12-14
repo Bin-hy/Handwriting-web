@@ -1,9 +1,9 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::ui_params::UiParams;
 use handwrite_sim::core::engine::{export as export_images, export_pdf};
 use handwrite_sim::core::models::HandwritingParams;
-use handwrite_sim_api::params::UiParams;
 use serde::Deserialize;
 use serde_json::Value;
 use tracing::{info, warn};

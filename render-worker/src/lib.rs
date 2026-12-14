@@ -9,6 +9,7 @@ pub mod assets;
 pub mod import;
 pub mod protocol;
 pub mod render;
+pub mod ui_params;
 
 #[derive(Debug, Clone)]
 pub struct StreamConfig {

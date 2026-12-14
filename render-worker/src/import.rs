@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use crate::ui_params::UiRegion;
 use handwrite_sim::core::models::TextRegion;
-use handwrite_sim_api::params::UiRegion;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tracing::{info, warn};

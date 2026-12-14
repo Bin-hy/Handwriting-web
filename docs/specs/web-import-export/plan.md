@@ -236,7 +236,7 @@ exports/<product_id>/<yyyymm>/<job_id>.<pdf|zip>   // 沿用现有 pdfObjectKey 
 
 **import-rasterizer（新二进制/镜像）**：复用 core `document_to_page_images_opt` 完成 soffice 转换、pdfium 栅格化、区域提取；轮询 `/work/jobs/<id>/job.json`，写 `pages/*.png` 与 `result.json`，不支持网络/凭据。
 
-**core / api crate**：不改动，直接依赖现有公开 API。
+**core / api crate**：不改动，直接依赖现有公开 API。部署检出分支（`CORE_REF`）不含 `crates/api`，故 worker 内置同源复制的 `ui_params.rs`（UiParams→HandwritingParams、UiRegion 映射），并兼容不同 core 分支的纸张尺寸字段差异。
 
 ## 模块交互
 
