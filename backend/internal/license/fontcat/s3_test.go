@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -78,7 +80,7 @@ func TestS3StorePresignPut(t *testing.T) {
 	}
 }
 
-func newFakeStore(t *testing.T) *S3Store {
+func newFakeStore(t *testing.T) (*S3Store, string) {
 	t.Helper()
 	backend := s3mem.New()
 	if err := backend.CreateBucket("fonts-test"); err != nil {
@@ -98,11 +100,11 @@ func newFakeStore(t *testing.T) *S3Store {
 	if err != nil {
 		t.Fatalf("new store: %v", err)
 	}
-	return store
+	return store, srv.URL
 }
 
 func TestS3StoreOperationsOnFakeS3(t *testing.T) {
-	store := newFakeStore(t)
+	store, srvURL := newFakeStore(t)
 	ctx := context.Background()
 	payload := []byte("font-binary")
 	sum := sha256.Sum256(payload)
@@ -117,6 +119,31 @@ func TestS3StoreOperationsOnFakeS3(t *testing.T) {
 	}
 	if size != int64(len(payload)) {
 		t.Fatalf("size = %d, want %d", size, len(payload))
+	}
+	raw, _, err := store.PresignGet(ctx, "fonts/f1/preview.png", time.Minute)
+	if err != nil {
+		t.Fatalf("presign get: %v", err)
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("parse presign url: %v", err)
+	}
+	parsed.Scheme = "http"
+	parsed.Host = strings.TrimPrefix(srvURL, "http://")
+	resp, err := http.Get(parsed.String())
+	if err != nil {
+		t.Fatalf("get object: %v", err)
+	}
+	gotBody, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if err != nil {
+		t.Fatalf("read object: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK || !bytes.Equal(gotBody, payload) {
+		t.Fatalf("get status=%d body=%q", resp.StatusCode, gotBody)
+	}
+	if got := resp.Header.Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+		t.Fatalf("Cache-Control = %q", got)
 	}
 
 	if err := store.HashAndVerify(ctx, "fonts/f1/preview.png", int64(len(payload)), strings.ToUpper(sha)); err != nil {
