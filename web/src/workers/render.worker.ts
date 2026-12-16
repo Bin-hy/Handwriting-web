@@ -54,6 +54,14 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         ctx.postMessage({ id: req.id, ok: true, png: buffer }, [buffer]);
         return;
       }
+      case "exportPdf": {
+        const pdf = r.export_pdf(JSON.stringify(req.params), BigInt(req.seed), (current: number, total: number) => {
+          ctx.postMessage({ id: req.id, type: "progress", current, total });
+        });
+        const buffer = pdf.buffer as ArrayBuffer;
+        ctx.postMessage({ id: req.id, ok: true, pdf: buffer }, [buffer]);
+        return;
+      }
       case "parseDocx": {
         const json = r.parse_docx(new Uint8Array(req.bytes), req.fontSize);
         post({ id: req.id, ok: true, docx: JSON.parse(json) });

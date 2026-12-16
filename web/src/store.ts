@@ -2173,13 +2173,18 @@ export async function savePresetToDialog(): Promise<void> {
 // ---------------------------------------------------------------- 导出
 
 export async function exportFiles(): Promise<void> {
+  if (store.exportBusy) return;
   if (!requireLicense("png_zip")) return;
-  const dir = await dialogs.pickFolder("选择导出目录");
-  if (typeof dir !== "string") return;
   store.exportBusy = true;
-  store.exportProgress = "准备中…";
-  store.status = "导出中…";
+  const prevStatus = store.status;
   try {
+    const dir = await dialogs.pickFolder("选择导出目录");
+    if (typeof dir !== "string") {
+      store.status = prevStatus;
+      return;
+    }
+    store.exportProgress = "准备中…";
+    store.status = "导出中…";
     const files = await api.exportFiles(buildParams(), dir, exportProgress);
     store.status = `已导出 ${files.join("、")}`;
     markExported();
@@ -2197,13 +2202,18 @@ export async function exportFiles(): Promise<void> {
 }
 
 export async function exportPdf(): Promise<void> {
+  if (store.exportBusy) return;
   if (!requireLicense("pdf")) return;
-  const path = await dialogs.savePdf();
-  if (typeof path !== "string") return;
   store.exportBusy = true;
-  store.exportProgress = "准备中…";
-  store.status = "导出中…";
+  const prevStatus = store.status;
   try {
+    const path = await dialogs.savePdf();
+    if (typeof path !== "string") {
+      store.status = prevStatus;
+      return;
+    }
+    store.exportProgress = "准备中…";
+    store.status = "导出中…";
     await api.exportPdf(buildParams(), path, exportProgress);
     store.status = "PDF 已导出";
     markExported();

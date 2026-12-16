@@ -24,15 +24,21 @@ import {
 import { RenderClient } from "./platform/web/renderClient";
 import {
   JobsError,
+  authorizeLocalExport,
+  completeLocalExport,
   createExport,
   createImport,
   downloadRemote,
   fetchPageBlob,
+  newIdempotencyKey,
+  releaseLocalExport,
   uploadAsset,
   waitExport,
   waitImport,
   type ExportJob,
+  type LocalExportGrant,
 } from "./platform/web/jobs";
+import { buildLocalExport, isLocalExportSupported } from "./platform/web/localExport";
 import { getLicenseKey, licenseErrorText } from "./platform/web/license";
 
 export const assetUrl = (path: string): string => path;
@@ -349,15 +355,16 @@ async function finishExport(
   return fileName;
 }
 
-async function runExport(
+async function runServerJob(
   params: UiParams,
   format: "pdf" | "png_zip",
+  key: string,
+  seed: number,
+  pages: number,
   onProgress?: (message: string) => void,
+  grant?: { id: string; token: string; idempotencyKey: string },
+  onGrantConsumed?: () => void,
 ): Promise<string> {
-  const key = getLicenseKey();
-  if (!key) throw new JobsError("MISSING_KEY", "请先输入授权码");
-  onProgress?.("准备字体与底图…");
-  await ensureAssets(params);
   const bindings = [];
   let index = 0;
   for (const uri of collectAssetUris(params)) {
@@ -367,22 +374,23 @@ async function runExport(
     index += 1;
     bindings.push({ asset_id: assetId, uri });
   }
-  const seed = lastSeed || nextSeed();
-  lastSeed = seed;
-  const pages = await getClient().pageCount(params, seed);
-  if (!pages) throw new JobsError("PAGE_LIMIT", "没有可导出的页面");
-  if (pages > 100) throw new JobsError("PAGE_LIMIT", "页数超出限制（最多 100 页）");
 
   onProgress?.("已提交渲染任务…");
-  const created = await createExport({
-    key,
-    format,
-    params_format: "ui",
-    pages,
-    seed,
-    params,
-    assets: bindings,
-  });
+  const created: ExportJob = await createExport(
+    {
+      key,
+      format,
+      params_format: "ui",
+      pages,
+      seed,
+      params,
+      assets: bindings,
+      ...(grant ? { local_grant_id: grant.id, local_grant_token: grant.token } : {}),
+    },
+    undefined,
+    grant?.idempotencyKey,
+  );
+  onGrantConsumed?.();
   const pending: PendingExport = { id: created.job_id, format, at: Date.now() };
   try {
     localStorage.setItem(PENDING_EXPORT_KEY, JSON.stringify(pending));
@@ -400,6 +408,130 @@ async function runExport(
   } finally {
     clearPendingExport();
   }
+}
+
+async function completeLocalWithRetry(id: string, token: string): Promise<void> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await completeLocalExport(id, token);
+      return;
+    } catch (err) {
+      lastError = err;
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
+async function runLocalExport(
+  params: UiParams,
+  format: "pdf" | "png_zip",
+  key: string,
+  onProgress?: (message: string) => void,
+): Promise<string> {
+  const seed = lastSeed || nextSeed();
+  lastSeed = seed;
+  const pages = await getClient().pageCount(params, seed);
+  if (!pages) throw new JobsError("PAGE_LIMIT", "没有可导出的页面");
+  if (pages > 100) throw new JobsError("PAGE_LIMIT", "页数超出限制（最多 100 页）");
+
+  const idempotencyKey = newIdempotencyKey();
+  const grant: LocalExportGrant = await authorizeLocalExport(
+    { key, pages, format },
+    undefined,
+    idempotencyKey,
+  );
+
+  let settled = false;
+  const onPageHide = () => {
+    if (!settled) void releaseLocalExport(grant.grant_id, grant.token, true);
+  };
+  window.addEventListener("pagehide", onPageHide);
+  const cleanup = () => {
+    if (settled) return;
+    settled = true;
+    window.removeEventListener("pagehide", onPageHide);
+  };
+
+  const fallback = async (): Promise<string> => {
+    console.warn("本地导出失败，切换服务端渲染");
+    onProgress?.("本地渲染失败，切换服务端渲染…");
+    let consumed = false;
+    try {
+      return await runServerJob(
+        params,
+        format,
+        key,
+        seed,
+        pages,
+        onProgress,
+        { id: grant.grant_id, token: grant.token, idempotencyKey },
+        () => {
+          consumed = true;
+          cleanup();
+        },
+      );
+    } catch (err) {
+      if (!consumed) {
+        try {
+          await releaseLocalExport(grant.grant_id, grant.token, false, "fallback failed");
+        } catch {
+          // best effort; reconcile will expire the grant
+        }
+      }
+      cleanup();
+      throw err;
+    }
+  };
+
+  try {
+    let built: { blob: Blob; fileName: string };
+    try {
+      built = await buildLocalExport(getClient(), params, seed, pages, format, (msg) => {
+        onProgress?.(msg);
+      });
+    } catch (err) {
+      console.warn("本地构建失败:", err instanceof Error ? err.message : String(err));
+      return await fallback();
+    }
+
+    try {
+      await completeLocalWithRetry(grant.grant_id, grant.token);
+    } catch (err) {
+      console.warn("本地导出确认失败:", err instanceof Error ? err.message : String(err));
+      return await fallback();
+    }
+    cleanup();
+    onProgress?.(format === "png_zip" ? "下载压缩包…" : "下载 PDF…");
+    downloadBlob(built.blob, built.fileName);
+    return built.fileName;
+  } catch (err) {
+    cleanup();
+    throw err;
+  }
+}
+
+async function runExport(
+  params: UiParams,
+  format: "pdf" | "png_zip",
+  onProgress?: (message: string) => void,
+): Promise<string> {
+  const key = getLicenseKey();
+  if (!key) throw new JobsError("MISSING_KEY", "请先输入授权码");
+  onProgress?.("准备字体与底图…");
+  await ensureAssets(params);
+  if (isLocalExportSupported()) {
+    return runLocalExport(params, format, key, onProgress);
+  }
+  const seed = lastSeed || nextSeed();
+  lastSeed = seed;
+  const pages = await getClient().pageCount(params, seed);
+  if (!pages) throw new JobsError("PAGE_LIMIT", "没有可导出的页面");
+  if (pages > 100) throw new JobsError("PAGE_LIMIT", "页数超出限制（最多 100 页）");
+  return runServerJob(params, format, key, seed, pages, onProgress);
 }
 
 /** 页面刷新后恢复未完成的导出轮询；无待恢复任务时返回 null。 */

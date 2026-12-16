@@ -12,6 +12,7 @@ export type WorkerRequest =
   | { id: number; type: "pageCount"; params: UiParams; seed: number }
   | { id: number; type: "renderPreview"; params: UiParams; seed: number }
   | { id: number; type: "renderPage"; params: UiParams; page: number; seed: number }
+  | { id: number; type: "exportPdf"; params: UiParams; seed: number }
   | { id: number; type: "parseDocx"; bytes: ArrayBuffer; fontSize: number }
   | {
       id: number;
@@ -22,5 +23,15 @@ export type WorkerRequest =
     };
 
 export type WorkerResponse =
-  | { id: number; ok: true; pageCount?: number; pages?: WorkerPage[]; png?: ArrayBuffer; docx?: DocxImportOutput; autoFit?: AutoFitResult }
+  | {
+      id: number;
+      ok: true;
+      pageCount?: number;
+      pages?: WorkerPage[];
+      png?: ArrayBuffer;
+      pdf?: ArrayBuffer;
+      docx?: DocxImportOutput;
+      autoFit?: AutoFitResult;
+    }
+  | { id: number; type: "progress"; current: number; total: number }
   | { id: number; ok: false; error: { code: string; message: string } };

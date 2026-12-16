@@ -45,6 +45,18 @@ export interface CreateExportBody {
   seed: number;
   params: unknown;
   assets: ExportAssetBinding[];
+  local_grant_id?: string;
+  local_grant_token?: string;
+}
+
+export interface LocalExportGrant {
+  grant_id: string;
+  reservation_id: string;
+  token: string;
+  pages: number;
+  format: "pdf" | "png_zip";
+  expires_at: string;
+  remaining_uses?: number;
 }
 
 export class JobsError extends Error {
@@ -56,7 +68,7 @@ export class JobsError extends Error {
   }
 }
 
-function newIdempotencyKey(): string {
+export function newIdempotencyKey(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
   const buf = new Uint8Array(16);
   crypto.getRandomValues(buf);
@@ -108,15 +120,80 @@ export async function uploadAsset(
   return { assetId: data.asset_id };
 }
 
-export async function createExport(body: CreateExportBody, signal?: AbortSignal): Promise<ExportJob> {
+export async function createExport(
+  body: CreateExportBody,
+  signal?: AbortSignal,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<ExportJob> {
   return requestJSON<ExportJob>("/api/v1/exports", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Idempotency-Key": newIdempotencyKey(),
+      "Idempotency-Key": idempotencyKey,
     },
     body: JSON.stringify(body),
     signal,
+  });
+}
+
+export async function authorizeLocalExport(
+  body: { key: string; pages: number; format: "pdf" | "png_zip" },
+  signal?: AbortSignal,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<LocalExportGrant> {
+  return requestJSON<LocalExportGrant>("/api/v1/local-exports/authorize", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+}
+
+export async function completeLocalExport(id: string, token: string): Promise<void> {
+  await requestJSON<{ ok: boolean }>(
+    `/api/v1/local-exports/${encodeURIComponent(id)}/complete`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    },
+  );
+}
+
+export async function releaseLocalExport(
+  id: string,
+  token: string,
+  keepalive = false,
+  reason?: string,
+): Promise<void> {
+  const path = `/api/v1/local-exports/${encodeURIComponent(id)}/release`;
+  if (keepalive) {
+    const url = `${API_BASE}${path}`;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "text/plain" },
+        body: token,
+      });
+      if (res.ok) return;
+    } catch {
+      // fall through to sendBeacon
+    }
+    try {
+      navigator.sendBeacon?.(url, new Blob([token], { type: "text/plain" }));
+    } catch {
+      // best effort on pagehide
+    }
+    return;
+  }
+  await requestJSON<{ ok: boolean }>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, reason }),
   });
 }
 
