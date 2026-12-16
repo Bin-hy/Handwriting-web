@@ -15,6 +15,7 @@ import (
 )
 
 type Store interface {
+	LocalGrantStore
 	GetJobByIdempotency(ctx context.Context, productID, idempotencyKey string) (*domain.ExportJob, error)
 	CreateJob(ctx context.Context, j *domain.ExportJob) error
 	GetJob(ctx context.Context, id string) (*domain.ExportJob, error)
@@ -47,15 +48,16 @@ type Objects interface {
 }
 
 type Service struct {
-	store     Store
-	assets    AssetStore
-	license   License
-	publisher Publisher
-	objects   Objects
-	productID string
-	maxPages  int
-	pdfTTL    time.Duration
-	now       func() time.Time
+	store       Store
+	assets      AssetStore
+	license     License
+	publisher   Publisher
+	objects     Objects
+	productID   string
+	maxPages    int
+	pdfTTL      time.Duration
+	tokenSecret string
+	now         func() time.Time
 }
 
 var (
@@ -65,10 +67,10 @@ var (
 	ErrInvalidParamsFmt = errors.New("params_format must be ui or handwriting")
 )
 
-func New(st Store, assets AssetStore, license License, publisher Publisher, objects Objects, productID string, maxPages int, pdfTTL time.Duration) *Service {
+func New(st Store, assets AssetStore, license License, publisher Publisher, objects Objects, productID string, maxPages int, pdfTTL time.Duration, tokenSecret string) *Service {
 	return &Service{
 		store: st, assets: assets, license: license, publisher: publisher, objects: objects,
-		productID: productID, maxPages: maxPages, pdfTTL: pdfTTL,
+		productID: productID, maxPages: maxPages, pdfTTL: pdfTTL, tokenSecret: tokenSecret,
 		now: func() time.Time { return time.Now().UTC() },
 	}
 }
@@ -79,17 +81,19 @@ type AssetBinding struct {
 }
 
 type CreateExportRequest struct {
-	Key            string          `json:"key"`
-	IdempotencyKey string          `json:"idempotency_key"`
-	Pages          int             `json:"pages"`
-	Seed           uint64          `json:"seed"`
-	Format         string          `json:"format"`
-	ParamsFormat   string          `json:"params_format"`
-	Params         json.RawMessage `json:"params"`
-	Assets         []AssetBinding  `json:"assets"`
-	AssetIDs       []string        `json:"asset_ids"`
-	IP             string          `json:"-"`
-	UserAgent      string          `json:"-"`
+	Key             string          `json:"key"`
+	IdempotencyKey  string          `json:"idempotency_key"`
+	Pages           int             `json:"pages"`
+	Seed            uint64          `json:"seed"`
+	Format          string          `json:"format"`
+	ParamsFormat    string          `json:"params_format"`
+	Params          json.RawMessage `json:"params"`
+	Assets          []AssetBinding  `json:"assets"`
+	AssetIDs        []string        `json:"asset_ids"`
+	LocalGrantID    string          `json:"local_grant_id"`
+	LocalGrantToken string          `json:"local_grant_token"`
+	IP              string          `json:"-"`
+	UserAgent       string          `json:"-"`
 }
 
 type jobInput struct {
@@ -131,6 +135,41 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("find existing job: %w", err)
+	}
+
+	now := s.now()
+	var localGrant *domain.LocalExportGrant
+	var jobID, reservationID, keyPrefix string
+	if req.LocalGrantID != "" || req.LocalGrantToken != "" {
+		if req.LocalGrantID == "" {
+			return nil, ErrGrantNotFound
+		}
+		if req.LocalGrantToken == "" {
+			return nil, ErrGrantTokenInvalid
+		}
+		g, err := s.store.GetLocalGrantByID(ctx, s.productID, req.LocalGrantID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrGrantNotFound
+		}
+		if err != nil {
+			return nil, fmt.Errorf("get local grant: %w", err)
+		}
+		if !verifyLocalGrantToken(g, req.LocalGrantToken) {
+			return nil, ErrGrantTokenInvalid
+		}
+		if g.KeyHash != hashKey(req.Key) || g.Pages != req.Pages || g.Format != format || g.IdempotencyKey != req.IdempotencyKey {
+			return nil, ErrGrantConflict
+		}
+		if g.Status != domain.LocalGrantAuthorized && g.Status != domain.LocalGrantFallback {
+			return nil, ErrGrantConflict
+		}
+		if !now.Before(g.ExpiresAt) {
+			return nil, ErrGrantExpired
+		}
+		localGrant = g
+		jobID = g.JobID
+		reservationID = g.ReservationID
+		keyPrefix = g.KeyPrefix
 	}
 
 	lookupIDs := make([]string, 0, len(req.Assets)+len(req.AssetIDs))
@@ -182,17 +221,26 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 		})
 	}
 
-	now := s.now()
-	jobID := id.New()
-	reservation, err := s.license.Reserve(ctx, req.Key, jobID, req.IdempotencyKey, req.Pages, req.IP, req.UserAgent)
-	if err != nil {
-		return nil, err
+	releaseReservation := func(reason string) {
+		_ = s.license.Release(ctx, reservationID, reason)
+		if localGrant != nil {
+			_ = s.store.UpdateLocalGrantStatus(ctx, s.productID, localGrant.ID, domain.LocalGrantReleased, s.now())
+		}
+	}
+	if localGrant == nil {
+		jobID = id.New()
+		reservation, err := s.license.Reserve(ctx, req.Key, jobID, req.IdempotencyKey, req.Pages, req.IP, req.UserAgent)
+		if err != nil {
+			return nil, err
+		}
+		reservationID = reservation.ReservationID
+		keyPrefix = reservation.KeyPrefix
 	}
 
 	objectKey := objectKeyFor(s.productID, now, jobID, format)
 	uploadURL, err := s.objects.PresignPut(ctx, objectKey, 2*time.Hour)
 	if err != nil {
-		_ = s.license.Release(ctx, reservation.ReservationID, "presign upload failed")
+		releaseReservation("presign upload failed")
 		return nil, fmt.Errorf("presign upload: %w", err)
 	}
 
@@ -200,19 +248,19 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 		Params: req.Params, Seed: req.Seed, Format: format, ParamsFormat: paramsFormat, Assets: renderAssets,
 	})
 	if err != nil {
-		_ = s.license.Release(ctx, reservation.ReservationID, "marshal job input failed")
+		releaseReservation("marshal job input failed")
 		return nil, err
 	}
 	j := &domain.ExportJob{
-		ID: jobID, ProductID: s.productID, ReservationID: reservation.ReservationID,
-		KeyPrefix: reservation.KeyPrefix, IdempotencyKey: req.IdempotencyKey,
+		ID: jobID, ProductID: s.productID, ReservationID: reservationID,
+		KeyPrefix: keyPrefix, IdempotencyKey: req.IdempotencyKey,
 		Status: domain.JobQueued, Pages: req.Pages, Format: format, InputJSON: input,
 		CreatedAt: now, QueuedAt: &now,
 	}
 	expires := now.Add(s.pdfTTL)
 	j.ExpiresAt = &expires
 	if err := s.store.CreateJob(ctx, j); err != nil {
-		_ = s.license.Release(ctx, reservation.ReservationID, "create job failed")
+		releaseReservation("create job failed")
 		return nil, fmt.Errorf("create job: %w", err)
 	}
 
@@ -224,8 +272,15 @@ func (s *Service) CreateExport(ctx context.Context, req CreateExportRequest) (*d
 	}
 	if err := s.publisher.Publish(ctx, msg); err != nil {
 		_ = s.store.FailJob(ctx, jobID, "ENQUEUE_FAILED", "enqueue render job failed", s.now())
-		_ = s.license.Release(ctx, reservation.ReservationID, "enqueue failed")
+		releaseReservation("enqueue failed")
 		return nil, fmt.Errorf("enqueue render job: %w", err)
+	}
+	if localGrant != nil {
+		if err := s.store.UpdateLocalGrantStatus(ctx, s.productID, localGrant.ID, domain.LocalGrantFallback, now); err != nil {
+			_ = s.store.FailJob(ctx, jobID, "GRANT_UPDATE_FAILED", "mark local grant fallback failed", s.now())
+			releaseReservation("mark fallback failed")
+			return nil, fmt.Errorf("mark local grant fallback: %w", err)
+		}
 	}
 	_ = s.store.AppendEvent(ctx, jobID, string(domain.JobQueued), "job queued", now)
 	return j, nil

@@ -223,6 +223,16 @@ func writeExportError(w http.ResponseWriter, err error) {
 		httpx.Error(w, http.StatusBadRequest, "INVALID_FORMAT", "导出格式仅支持 pdf 或 png_zip")
 	case errors.Is(err, job.ErrInvalidParamsFmt):
 		httpx.Error(w, http.StatusBadRequest, "INVALID_PARAMS_FORMAT", "参数格式无效")
+	case errors.Is(err, job.ErrInvalidLocalRequest):
+		httpx.Error(w, http.StatusBadRequest, "INVALID_BODY", "请求参数无效")
+	case errors.Is(err, job.ErrGrantNotFound):
+		httpx.Error(w, http.StatusNotFound, "GRANT_NOT_FOUND", "本地导出授权不存在")
+	case errors.Is(err, job.ErrGrantExpired):
+		httpx.Error(w, http.StatusGone, "GRANT_EXPIRED", "本地导出授权已过期")
+	case errors.Is(err, job.ErrGrantTokenInvalid):
+		httpx.Error(w, http.StatusForbidden, "GRANT_TOKEN_INVALID", "本地导出授权校验失败")
+	case errors.Is(err, job.ErrGrantConflict):
+		httpx.Error(w, http.StatusConflict, "GRANT_CONFLICT", "本地导出授权状态冲突")
 	default:
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL", "服务内部错误")
 	}

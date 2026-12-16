@@ -73,6 +73,16 @@ func (f *fakeLicense) Release(_ context.Context, id, _ string) error {
 	return nil
 }
 
+type fakeLocalGrants struct {
+	calls int
+	err   error
+}
+
+func (f *fakeLocalGrants) ReleaseExpiredLocalGrants(context.Context) error {
+	f.calls++
+	return f.err
+}
+
 type fakeObjects struct{ deleted []string }
 
 func (f *fakeObjects) Delete(_ context.Context, key string) error {
@@ -85,9 +95,17 @@ func newRunner() (*Runner, *fakeStore, *fakeLicense, *fakeObjects) {
 	lic := &fakeLicense{}
 	obj := &fakeObjects{}
 	imports := &fakeImportJobs{}
-	r := New(st, lic, imports, obj, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	r := New(st, lic, imports, obj, &fakeLocalGrants{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	r.now = func() time.Time { return time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC) }
 	return r, st, lic, obj
+}
+
+func TestSweepExpiredLocalGrants(t *testing.T) {
+	r, _, _, _ := newRunner()
+	r.sweepExpiredLocalGrants(context.Background())
+	if r.localGrants.(*fakeLocalGrants).calls != 1 {
+		t.Fatalf("calls = %d", r.localGrants.(*fakeLocalGrants).calls)
+	}
 }
 
 func TestSweepStuckImportsRequeuesOnce(t *testing.T) {

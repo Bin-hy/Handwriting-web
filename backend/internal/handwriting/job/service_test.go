@@ -13,14 +13,20 @@ import (
 )
 
 type fakeStore struct {
-	jobs     map[string]*domain.ExportJob
-	byIdem   map[string]*domain.ExportJob
-	events   []string
-	requeues int
+	jobs                map[string]*domain.ExportJob
+	byIdem              map[string]*domain.ExportJob
+	grants              map[string]*domain.LocalExportGrant
+	events              []string
+	requeues            int
+	createJobErr        error
+	createLocalGrantErr error
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{jobs: map[string]*domain.ExportJob{}, byIdem: map[string]*domain.ExportJob{}}
+	return &fakeStore{
+		jobs: map[string]*domain.ExportJob{}, byIdem: map[string]*domain.ExportJob{},
+		grants: map[string]*domain.LocalExportGrant{},
+	}
 }
 
 func (f *fakeStore) GetJobByIdempotency(_ context.Context, _, key string) (*domain.ExportJob, error) {
@@ -30,6 +36,9 @@ func (f *fakeStore) GetJobByIdempotency(_ context.Context, _, key string) (*doma
 	return nil, sql.ErrNoRows
 }
 func (f *fakeStore) CreateJob(_ context.Context, j *domain.ExportJob) error {
+	if f.createJobErr != nil {
+		return f.createJobErr
+	}
 	f.jobs[j.ID] = j
 	f.byIdem[j.IdempotencyKey] = j
 	return nil
@@ -81,6 +90,57 @@ func (f *fakeStore) RequeueJob(_ context.Context, id string, at time.Time) (int,
 func (f *fakeStore) AppendEvent(_ context.Context, _, status, _ string, _ time.Time) error {
 	f.events = append(f.events, status)
 	return nil
+}
+
+func (f *fakeStore) GetLocalGrantByID(_ context.Context, productID, id string) (*domain.LocalExportGrant, error) {
+	if g, ok := f.grants[id]; ok && g.ProductID == productID {
+		return g, nil
+	}
+	return nil, sql.ErrNoRows
+}
+
+func (f *fakeStore) GetLocalGrantByIdempotency(_ context.Context, productID, idempotencyKey string) (*domain.LocalExportGrant, error) {
+	for _, g := range f.grants {
+		if g.ProductID == productID && g.IdempotencyKey == idempotencyKey {
+			return g, nil
+		}
+	}
+	return nil, sql.ErrNoRows
+}
+
+func (f *fakeStore) CreateLocalGrant(_ context.Context, g *domain.LocalExportGrant) error {
+	if f.createLocalGrantErr != nil {
+		return f.createLocalGrantErr
+	}
+	f.grants[g.ID] = g
+	return nil
+}
+
+func (f *fakeStore) UpdateLocalGrantStatus(_ context.Context, productID, id string, status domain.LocalGrantStatus, at time.Time) error {
+	g, ok := f.grants[id]
+	if !ok || g.ProductID != productID {
+		return nil
+	}
+	switch g.Status {
+	case domain.LocalGrantCommitted, domain.LocalGrantReleased, domain.LocalGrantExpired:
+		return nil
+	}
+	g.Status = status
+	g.UpdatedAt = at
+	return nil
+}
+
+func (f *fakeStore) ListExpiredLocalGrants(_ context.Context, now time.Time, limit int) ([]*domain.LocalExportGrant, error) {
+	var out []*domain.LocalExportGrant
+	for _, g := range f.grants {
+		if g.Status == domain.LocalGrantAuthorized && g.ExpiresAt.Before(now) {
+			out = append(out, g)
+			if len(out) >= limit {
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 type fakeLicense struct {
@@ -163,7 +223,7 @@ func newJobFixture() (*Service, *fakeStore, *fakeLicense, *fakePublisher, *fakeO
 	assets := &fakeAssets{assets: []*domain.Asset{{
 		ID: "asset-1", ProductID: "prod-1", Kind: "font", ObjectKey: "assets/font.ttf", SHA256: []byte{1, 2, 3},
 	}}}
-	svc := New(st, assets, lic, pub, obj, "prod-1", 100, 24*time.Hour)
+	svc := New(st, assets, lic, pub, obj, "prod-1", 100, 24*time.Hour, "test-secret")
 	svc.now = func() time.Time { return time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC) }
 	return svc, st, lic, pub, obj
 }
