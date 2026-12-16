@@ -5,28 +5,96 @@
 //! 不产生第三方请求；编辑结果保存为 DOCX 后走现有 importDocxBytes → parseDocx 手写管线，
 //! 或直接下载 .docx。
 
-import { computed, ref } from "vue";
-import { NButton, useDialog } from "naive-ui";
+import { computed, ref, watch } from "vue";
+import { NButton, useDialog, useMessage } from "naive-ui";
 import { blankDocumentBytes } from "@docx-editor.dev/core/editor";
-import { packagedFonts } from "@docx-editor.dev/fonts";
-import { cjkFonts } from "@docx-editor.dev/fonts-cjk/browser";
+import type { Editor } from "@docx-editor.dev/core/contracts/editor";
 import { zhCN } from "@docx-editor.dev/i18n";
-import { DocxEditor, useFonts, type DocxEditorRef } from "@docx-editor.dev/vue";
+import { DocxEditor, type DocxEditorRef } from "@docx-editor.dev/vue";
 import "@docx-editor.dev/vue/styles.css";
 import { importDocxBytes, store } from "../store";
+import {
+  addSessionFontFromFile,
+  SessionFontError,
+} from "../platform/web/localFonts";
+import HandwritingToolbar from "./wordEditor/HandwritingToolbar.vue";
+import { useEditorHandwritingFonts } from "./wordEditor/editorFonts";
+import {
+  useHandwritingFormatting,
+  type HandwritingCommandResult,
+} from "./wordEditor/useHandwritingFormatting";
 
 const emit = defineEmits<{ (e: "close"): void }>();
 
 const dialog = useDialog();
+const message = useMessage();
 const editorRef = ref<DocxEditorRef | null>(null);
+const editorInstance = ref<Editor | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 
-const fonts = useFonts(packagedFonts(), cjkFonts());
+const fontState = useEditorHandwritingFonts((family) => {
+  message.warning(`字体「${family}」加载失败，已回退显示`);
+});
+const { fonts, options: fontOptions } = fontState;
+const { state: selectionState, refresh: refreshSelection, applyFont, applyFontSize, toggleBold } =
+  useHandwritingFormatting(editorInstance);
 
 const docName = ref("未命名文档.docx");
 const dirty = ref(false);
 const busy = ref(false);
 const ready = ref(false);
+const uploading = ref(false);
+
+watch(fontState.assetError, (error) => {
+  if (error) message.warning(`素材库字体清单加载失败，仅显示本机字体：${error}`);
+});
+
+function onReady(editor: Editor): void {
+  editorInstance.value = editor;
+  ready.value = true;
+  refreshSelection();
+}
+
+function showFormatResult(result: HandwritingCommandResult): void {
+  if (!result.ok) message.warning(result.error || "格式修改失败");
+}
+
+function onApplyFont(family: string): void {
+  showFormatResult(applyFont(family));
+}
+
+function onApplyFontSize(pt: number): void {
+  showFormatResult(applyFontSize(pt));
+}
+
+function onToggleBold(): void {
+  showFormatResult(toggleBold());
+}
+
+function onInvalidSize(msg: string): void {
+  message.warning(msg);
+}
+
+async function onUpload(file: File): Promise<void> {
+  if (uploading.value) return;
+  uploading.value = true;
+  try {
+    const reservedFamilies = fontState.options.value
+      .filter((option) => option.group === "asset")
+      .map((option) => option.family);
+    const added = await addSessionFontFromFile(file, { reservedFamilies });
+    fontState.refresh();
+    message.success(`已添加本机字体「${added.displayName}」，可在「手写字体」下拉中选择应用`);
+  } catch (err) {
+    message.error(
+      err instanceof SessionFontError
+        ? err.message
+        : `添加本地字体失败：${err instanceof Error ? err.message : String(err)}`,
+    );
+  } finally {
+    uploading.value = false;
+  }
+}
 
 const colorMode = computed<"light" | "dark" | "system">(() => {
   if (store.themePreference === "dark") return "dark";
@@ -156,6 +224,18 @@ async function requestClose(): Promise<void> {
     <div class="word-editor-overlay" role="dialog" aria-modal="true" aria-label="Word 编辑器">
       <div class="word-editor-bar">
         <strong class="word-editor-name" :title="docName">{{ docName }}</strong>
+        <HandwritingToolbar
+          class="word-editor-tools"
+          :options="fontOptions"
+          :state="selectionState"
+          :disabled="busy || !ready"
+          :uploading="uploading"
+          @apply-font="onApplyFont"
+          @apply-font-size="onApplyFontSize"
+          @toggle-bold="onToggleBold"
+          @upload="onUpload"
+          @invalid-size="onInvalidSize"
+        />
         <span class="word-editor-hint">编辑完成后点「用于手写」导入手写稿，或下载 .docx</span>
         <div class="word-editor-actions">
           <NButton size="small" :disabled="busy || !ready" @click="pickOpen">打开 .docx</NButton>
@@ -189,7 +269,7 @@ async function requestClose(): Promise<void> {
           measurement-unit="cm"
           :color-mode="colorMode"
           :title="docName"
-          @ready="ready = true"
+          @ready="onReady"
           @change="onChange"
           @save="apply"
           @open="pickOpen"
@@ -219,7 +299,9 @@ async function requestClose(): Promise<void> {
 .word-editor-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  gap: 10px;
   min-height: 44px;
   padding: 6px 14px;
   border-bottom: 1px solid var(--border, #e2e6e4);
@@ -229,15 +311,19 @@ async function requestClose(): Promise<void> {
 
 .word-editor-name {
   flex: 0 1 auto;
-  max-width: 280px;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
 }
 
+.word-editor-tools {
+  flex: 0 1 auto;
+}
+
 .word-editor-hint {
-  flex: 1 1 auto;
+  flex: 1 1 100px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -251,6 +337,7 @@ async function requestClose(): Promise<void> {
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .word-editor-divider {
@@ -275,7 +362,7 @@ async function requestClose(): Promise<void> {
   display: none;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1180px) {
   .word-editor-hint {
     display: none;
   }

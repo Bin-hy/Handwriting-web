@@ -7,11 +7,16 @@
 //! 3. 点击「系统字体」按钮通过虚拟滚动 / 搜索弹窗快速选择已安装字体
 //! 4. 点击「浏览」按钮调用系统原生文件选择器挑选 .ttf/.ttc/.otf 文件
 
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { NAutoComplete, NButton, NPopselect } from "naive-ui";
 import { dialogs } from "@api";
 import { initSystemFonts, store } from "../store";
 import AssetGalleryModal from "./AssetGalleryModal.vue";
+import {
+  listSessionFonts,
+  subscribeSessionFonts,
+  type SessionFont,
+} from "../platform/web/localFonts";
 
 const props = withDefaults(
   defineProps<{
@@ -37,40 +42,75 @@ const inputSize = computed<"small" | "medium">(() =>
 );
 
 const showGallery = ref(false);
+const sessionFonts = ref<readonly SessionFont[]>(listSessionFonts());
+let unsubscribeSessionFonts: (() => void) | null = null;
 
 onMounted(() => {
   if (store.systemFonts.length === 0) {
     void initSystemFonts();
   }
+  sessionFonts.value = listSessionFonts();
+  unsubscribeSessionFonts = subscribeSessionFonts(() => {
+    sessionFonts.value = [...listSessionFonts()];
+  });
+});
+
+onBeforeUnmount(() => {
+  unsubscribeSessionFonts?.();
+  unsubscribeSessionFonts = null;
+});
+
+interface PickerFontEntry {
+  label: string;
+  detailLabel: string;
+  value: string;
+  search: string;
+}
+
+const pickerFonts = computed<PickerFontEntry[]>(() => {
+  const system = store.systemFonts.map((f) => {
+    const label = f.name === f.family ? f.name : `${f.name} (${f.family})`;
+    return {
+      label,
+      detailLabel: `${label} — ${f.path}`,
+      value: f.path,
+      search: `${f.name} ${f.family} ${f.path}`.toLowerCase(),
+    };
+  });
+  const session = sessionFonts.value.map((f) => ({
+    label: f.label,
+    detailLabel: f.label,
+    value: f.uri,
+    search: `${f.label} ${f.family} ${f.displayName} ${f.uri}`.toLowerCase(),
+  }));
+  return [...system, ...session];
 });
 
 // 系统字体选项供 NPopselect 使用
 const systemFontOptions = computed(() =>
-  store.systemFonts.map((f) => ({
-    label: f.name === f.family ? f.name : `${f.name} (${f.family})`,
-    value: f.path,
+  pickerFonts.value.map((f) => ({
+    label: f.label,
+    value: f.value,
   }))
 );
 
 // 自动补全选项：根据用户在输入框中输入的字符（名称、英文名、文件名或路径）进行过滤
 const autoCompleteOptions = computed(() => {
   const q = (props.value || "").trim().toLowerCase();
+  const source = pickerFonts.value;
   if (!q) {
-    return store.systemFonts.slice(0, 30).map((f) => ({
-      label: f.name === f.family ? `${f.name} — ${f.path}` : `${f.name} (${f.family}) — ${f.path}`,
-      value: f.path,
+    return source.slice(0, 30).map((f) => ({
+      label: f.detailLabel,
+      value: f.value,
     }));
   }
-  const filtered = store.systemFonts.filter(
-    (f) =>
-      f.name.toLowerCase().includes(q) ||
-      f.family.toLowerCase().includes(q) ||
-      f.path.toLowerCase().includes(q)
-  );
-  return filtered.slice(0, 40).map((f) => ({
-    label: f.name === f.family ? `${f.name} — ${f.path}` : `${f.name} (${f.family}) — ${f.path}`,
-    value: f.path,
-  }));
+  return source
+    .filter((f) => f.search.includes(q))
+    .slice(0, 40)
+    .map((f) => ({
+      label: f.detailLabel,
+      value: f.value,
+    }));
 });
 
 // naive-ui 的 NAutoComplete 在点击清除按钮时会以 null 触发 update:value，

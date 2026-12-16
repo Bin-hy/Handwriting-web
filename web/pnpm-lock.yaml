@@ -4,13 +4,16 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@docx-editor.dev/core@2.45.1': 07a97e269c71ea9230be2213fddf31a5f94f1ccdaaf2fae8e222de34286898ab
+
 importers:
 
   .:
     dependencies:
       '@docx-editor.dev/core':
         specifier: 2.45.1
-        version: 2.45.1
+        version: 2.45.1(patch_hash=07a97e269c71ea9230be2213fddf31a5f94f1ccdaaf2fae8e222de34286898ab)
       '@docx-editor.dev/fonts':
         specifier: 2.45.1
         version: 2.45.1
@@ -22,7 +25,7 @@ importers:
         version: 2.45.1
       '@docx-editor.dev/vue':
         specifier: 2.45.1
-        version: 2.45.1(@docx-editor.dev/core@2.45.1)(vue@3.5.41(typescript@5.9.3))
+        version: 2.45.1(@docx-editor.dev/core@2.45.1(patch_hash=07a97e269c71ea9230be2213fddf31a5f94f1ccdaaf2fae8e222de34286898ab))(vue@3.5.41(typescript@5.9.3))
       '@vueuse/core':
         specifier: ^14
         version: 14.4.0(vue@3.5.41(typescript@5.9.3))
@@ -819,7 +822,7 @@ snapshots:
     dependencies:
       vue: 3.5.41(typescript@5.9.3)
 
-  '@docx-editor.dev/core@2.45.1':
+  '@docx-editor.dev/core@2.45.1(patch_hash=07a97e269c71ea9230be2213fddf31a5f94f1ccdaaf2fae8e222de34286898ab)':
     dependencies:
       '@docx-editor.dev/i18n': 2.45.1
       bidi-js: 1.1.0
@@ -842,9 +845,9 @@ snapshots:
 
   '@docx-editor.dev/i18n@2.45.1': {}
 
-  '@docx-editor.dev/vue@2.45.1(@docx-editor.dev/core@2.45.1)(vue@3.5.41(typescript@5.9.3))':
+  '@docx-editor.dev/vue@2.45.1(@docx-editor.dev/core@2.45.1(patch_hash=07a97e269c71ea9230be2213fddf31a5f94f1ccdaaf2fae8e222de34286898ab))(vue@3.5.41(typescript@5.9.3))':
     dependencies:
-      '@docx-editor.dev/core': 2.45.1
+      '@docx-editor.dev/core': 2.45.1(patch_hash=07a97e269c71ea9230be2213fddf31a5f94f1ccdaaf2fae8e222de34286898ab)
       '@docx-editor.dev/i18n': 2.45.1
     optionalDependencies:
       vue: 3.5.41(typescript@5.9.3)

@@ -22,7 +22,11 @@ import {
   loadManifest,
   reportAssetProgress,
 } from "./platform/web/assets";
-import { getLocalFontEntry } from "./platform/web/localFonts";
+import {
+  addSessionFontFromFile,
+  getLocalFontEntry,
+  normalizeFontFamily,
+} from "./platform/web/localFonts";
 import { RenderClient } from "./platform/web/renderClient";
 import {
   JobsError,
@@ -218,6 +222,7 @@ export const api = {
 
   async pathExists(path: string): Promise<boolean> {
     if (path.startsWith("web-file://")) return files.has(path);
+    if (path.startsWith("local-font://")) return getLocalFontEntry(path) !== undefined;
     if (path.startsWith("blob:") || path.startsWith("data:")) return true;
     if (path.startsWith("asset://font/")) {
       const manifest = await loadManifest();
@@ -565,7 +570,7 @@ export async function resumePendingExport(
 }
 
 export const dialogs = {
-  pickFont: () => pickFile(".ttf,.ttc,.otf"),
+  pickFont: () => pickSessionFont(),
   pickImage: () => pickFile("image/png,image/jpeg,image/webp,image/bmp"),
   pickDocx: () => pickFile(".docx"),
   pickDocument: () => pickFile(".pdf,.docx"),
@@ -575,17 +580,36 @@ export const dialogs = {
   savePdf: () => Promise.resolve("handwrite.pdf"),
 };
 
-function pickFile(accept: string): Promise<string | null> {
+function pickRawFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = accept;
     input.onchange = () => {
-      const file = input.files?.[0];
-      resolve(file ? registerFile(file) : null);
+      resolve(input.files?.[0] ?? null);
     };
+    input.oncancel = () => resolve(null);
     input.click();
   });
+}
+
+function pickFile(accept: string): Promise<string | null> {
+  return pickRawFile(accept).then((file) => (file ? registerFile(file) : null));
+}
+
+async function pickSessionFont(): Promise<string | null> {
+  const file = await pickRawFile(".ttf,.ttc,.otf");
+  if (!file) return null;
+  try {
+    const manifest = await loadManifest().catch(() => null);
+    const reservedFamilies = manifest
+      ? manifest.fonts.map((font) => normalizeFontFamily(font.family?.trim() || font.id))
+      : [];
+    const font = await addSessionFontFromFile(file, { reservedFamilies });
+    return font.uri;
+  } catch {
+    return null;
+  }
 }
 
 async function ensureAsset(uri: string): Promise<void> {

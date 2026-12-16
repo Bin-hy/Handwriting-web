@@ -1,2 +1,4 @@
 allowBuilds:
   esbuild: true
+patchedDependencies:
+  '@docx-editor.dev/core@2.45.1': patches/@docx-editor.dev__core@2.45.1.patch

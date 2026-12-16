@@ -11,6 +11,7 @@ import { api, assetUrl, dialogs, resumePendingExport } from "@api";
 import { JobsError } from "./platform/web/jobs";
 import { clearLicenseKey, getLicenseKey, licenseErrorText, setLicenseKey } from "./platform/web/license";
 import { loadManifest } from "./platform/web/assets";
+import { getLocalFontEntry } from "./platform/web/localFonts";
 import { matchFontItem } from "./platform/web/fontMatch";
 import { bindMixedPrintFonts } from "./platform/web/printFonts";
 import type {
@@ -679,6 +680,9 @@ export function currentFontLabel(): string {
   const p = store.fontPath.trim();
   if (!p) return "未选择字体";
   if (store.assetLabels[p]) return store.assetLabels[p];
+  if (p.startsWith("local-font://")) {
+    return getLocalFontEntry(p)?.label ?? "本机字体";
+  }
   const found = store.systemFonts.find((f) => f.path === p);
   return found ? found.name : fileName(p);
 }
