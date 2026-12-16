@@ -17,10 +17,12 @@ import type { AssetManifest } from "./generated";
 import {
   backgroundBytes,
   fetchAssetBytes,
+  findManifestFont,
   fontBytes,
   loadManifest,
   reportAssetProgress,
 } from "./platform/web/assets";
+import { getLocalFontEntry } from "./platform/web/localFonts";
 import { RenderClient } from "./platform/web/renderClient";
 import {
   JobsError,
@@ -290,6 +292,7 @@ export const api = {
 
 function assetKind(uri: string): "font" | "background" {
   const lower = uri.toLowerCase();
+  if (lower.startsWith("local-font://")) return "font";
   return lower.includes("//font/") || /\.(ttf|ttc|otf)(\?|$)/.test(lower) ? "font" : "background";
 }
 
@@ -603,7 +606,11 @@ async function ensureAssets(params: UiParams): Promise<void> {
 function assetLabel(uri: string, manifest: AssetManifest | null): string {
   if (uri.startsWith("asset://font/")) {
     const id = uri.slice("asset://font/".length);
-    return manifest?.fonts.find((f) => f.id === id)?.name ?? `字体 ${id}`;
+    const font = manifest ? findManifestFont(manifest, id) : undefined;
+    return font?.name ?? `字体 ${id}`;
+  }
+  if (uri.startsWith("local-font://")) {
+    return getLocalFontEntry(uri)?.label ?? "本机字体";
   }
   if (uri.startsWith("asset://image/")) {
     const id = uri.slice("asset://image/".length);
@@ -644,10 +651,15 @@ async function readBytes(uri: string): Promise<Uint8Array> {
     if (!file) throw new Error("文件已失效");
     return new Uint8Array(await file.arrayBuffer());
   }
+  if (uri.startsWith("local-font://")) {
+    const entry = getLocalFontEntry(uri);
+    if (!entry) throw new Error("本机字体已失效，请重新导入文档");
+    return entry.bytes;
+  }
   if (uri.startsWith("asset://font/")) {
     const id = uri.slice("asset://font/".length);
     const manifest = await loadManifest();
-    const font = manifest.fonts.find((f) => f.id === id);
+    const font = findManifestFont(manifest, id);
     if (!font) throw new Error("字体不存在");
     return fontBytes(font);
   }

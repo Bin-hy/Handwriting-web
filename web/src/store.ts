@@ -11,6 +11,8 @@ import { api, assetUrl, dialogs, resumePendingExport } from "@api";
 import { JobsError } from "./platform/web/jobs";
 import { clearLicenseKey, getLicenseKey, licenseErrorText, setLicenseKey } from "./platform/web/license";
 import { loadManifest } from "./platform/web/assets";
+import { matchFontItem } from "./platform/web/fontMatch";
+import { bindMixedPrintFonts } from "./platform/web/printFonts";
 import type {
   LayoutSolution,
   PaperKind,
@@ -1361,96 +1363,9 @@ export async function initSystemFonts(): Promise<void> {
   await systemFontsPromise;
 }
 
-const FONT_ALIAS_GROUPS: string[][] = [
-  ["仿宋", "fangsong", "仿宋_gb2312", "fangsong_gb2312", "simfang", "stfangsong", "华文仿宋"],
-  ["楷体", "kaiti", "楷体_gb2312", "kaiti_gb2312", "simkai", "stkaiti", "kaitisc", "华文楷体"],
-  ["微软雅黑", "microsoftyahei", "microsoftyaheiui", "yahei", "msyh"],
-  ["宋体", "simsun", "新宋体", "nsimsun", "songtisc", "songti", "stsong", "华文宋体"],
-  ["黑体", "simhei", "heitisc", "heiti", "stxihei", "stheitilight", "stheitimedium", "华文细黑", "华文黑体"],
-  ["等线", "dengxian", "deng"],
-  ["幼圆", "youyuan", "simyou"],
-  ["隶书", "lisu", "simli", "stliti", "华文隶书"],
-  ["华文行楷", "stxingkai", "xingkai"],
-  ["华文中宋", "stzhongsong"],
-  ["华文琥珀", "sthupo"],
-  ["华文彩云", "stcaiyun"],
-  ["华文新魏", "stxinwei"],
-  ["方正舒体", "fzshuti", "fzstk"],
-  ["方正姚体", "fzyaoti", "fzytk"],
-  ["苹方", "pingfang", "pingfangsc"],
-  ["思源黑体", "notosanssc", "notosanscjk", "notosans", "sourcehansanscn", "sourcehansans"],
-  ["思源宋体", "notoserifsc", "notoserifcjk", "notoserif", "sourcehanserifcn", "sourcehanserif"],
-  ["文泉驿微米黑", "wenquanyimicrohei", "wqymicrohei"],
-  ["文泉驿正黑", "wenquanyizenhei", "wqyzenhei"],
-  ["arial", "arialmt"],
-  ["timesnewroman", "times", "timeroman"],
-  ["calibri"],
-  ["couriernew", "courier"],
-  ["tahoma"],
-  ["verdana"],
-  ["segoeui", "segoe"],
-];
-
-function normalizeFontStr(s: string): string {
-  return s.toLowerCase().replace(/[\s\-_]/g, "").replace(/gb2312|regular|normal|bold|italic|ui|sc|light/g, "");
-}
-
 /** 智能模糊匹配系统字体（支持中英文别名、简写及规范化匹配） */
 export function matchSystemFont(fontName?: string | null): SystemFontItem | undefined {
-  if (!fontName || !fontName.trim() || store.systemFonts.length === 0) return undefined;
-  const raw = fontName.trim();
-  const rawLower = raw.toLowerCase();
-  const rawNorm = rawLower.replace(/[\s\-_]/g, "");
-
-  // 1. 尝试完全/规范化精确匹配（name, family, 或 path 中文件名）
-  let found = store.systemFonts.find(
-    (f) =>
-      f.name.toLowerCase() === rawLower ||
-      f.family.toLowerCase() === rawLower ||
-      f.name.toLowerCase().replace(/[\s\-_]/g, "") === rawNorm ||
-      f.family.toLowerCase().replace(/[\s\-_]/g, "") === rawNorm,
-  );
-  if (found) return found;
-
-  // 2. 尝试别名组匹配
-  for (const group of FONT_ALIAS_GROUPS) {
-    const matchesInput = group.some(
-      (alias) =>
-        rawNorm === alias ||
-        rawNorm.includes(alias) ||
-        alias.includes(rawNorm) ||
-        normalizeFontStr(raw) === normalizeFontStr(alias),
-    );
-    if (matchesInput) {
-      for (const alias of group) {
-        found = store.systemFonts.find((f) => {
-          const fn = f.name.toLowerCase().replace(/[\s\-_]/g, "");
-          const ff = f.family.toLowerCase().replace(/[\s\-_]/g, "");
-          const fp = f.path.toLowerCase().replace(/[\s\-_]/g, "");
-          return fn.includes(alias) || ff.includes(alias) || fp.includes(alias);
-        });
-        if (found) return found;
-      }
-    }
-  }
-
-  // 3. 包含关系模糊匹配
-  const stripped = normalizeFontStr(raw);
-  if (stripped.length >= 2) {
-    found = store.systemFonts.find((f) => {
-      const fn = normalizeFontStr(f.name);
-      const ff = normalizeFontStr(f.family);
-      return (
-        fn.includes(stripped) ||
-        ff.includes(stripped) ||
-        stripped.includes(fn) ||
-        stripped.includes(ff)
-      );
-    });
-    if (found) return found;
-  }
-
-  return undefined;
+  return matchFontItem(fontName, store.systemFonts, (f) => [f.name, f.family, f.path]);
 }
 
 // ---------------------------------------------------------------- 文件选择类动作
@@ -1601,7 +1516,7 @@ export async function importDocx(): Promise<void> {
       await initSystemFonts();
     }
     const res = await api.importDocx(p, num(store.fontSize, 36));
-    const rows = res.paragraphs;
+    let rows = res.paragraphs;
 
     // 检查文档是否包含高亮或独立角色标记（混合模式 vs 纯手写模式）
     const hasHighlightsInDoc = rows.some((row) =>
@@ -1619,6 +1534,12 @@ export async function importDocx(): Promise<void> {
       useHighlights = mode === "mixed";
     }
 
+    let printBinding: Awaited<ReturnType<typeof bindMixedPrintFonts>> | null = null;
+    if (useHighlights) {
+      printBinding = await bindMixedPrintFonts(rows, res.docFontFamily ?? null);
+      rows = printBinding.rows;
+    }
+
     setParagraphs(
       rows.map((row) =>
         newPara(
@@ -1627,24 +1548,12 @@ export async function importDocx(): Promise<void> {
           row.indentEm ?? 0,
           row.runs?.map((r) => {
             const runStyle = r.style ? { ...r.style } : undefined;
-            if (useHighlights) {
-              // 混合模式：未高亮片段 (role_id == 1 或 printed == true)
-              if (runStyle && (runStyle.roleId === 1 || runStyle.printed)) {
-                if (runStyle.fontFamily) {
-                  const matched = matchSystemFont(runStyle.fontFamily);
-                  if (matched) {
-                    runStyle.fontPath = matched.path;
-                  }
-                }
-              }
-            } else {
+            if (!useHighlights && runStyle) {
               // 纯手写模式：所有 run 清理为 role_id = 0, printed = false, fontPath = undefined, highlight = undefined
-              if (runStyle) {
-                runStyle.roleId = 0;
-                runStyle.printed = false;
-                runStyle.fontPath = undefined;
-                runStyle.highlight = undefined;
-              }
+              runStyle.roleId = 0;
+              runStyle.printed = false;
+              runStyle.fontPath = undefined;
+              runStyle.highlight = undefined;
             }
             return {
               text: cleanText(r.text),
@@ -1671,14 +1580,8 @@ export async function importDocx(): Promise<void> {
       fill: null,
     };
 
-    if (useHighlights) {
-      // 自动匹配文档主字体 -> Role 1 (打印体)
-      if (res.docFontFamily) {
-        const matched = matchSystemFont(res.docFontFamily);
-        if (matched) {
-          role1.fontPath = matched.path;
-        }
-      }
+    if (useHighlights && printBinding) {
+      role1.fontPath = printBinding.roleDefaultUri;
     }
 
     const nextRoles: UiHandwritingRole[] = [role0, role1];
@@ -2719,7 +2622,7 @@ export async function importDocxToDraft(): Promise<void> {
       await initSystemFonts();
     }
     const res = await api.importDocx(p, draftFontSize(d));
-    const rows = res.paragraphs;
+    let rows = res.paragraphs;
     if (!rows.length) throw new Error("文档为空");
 
     const hasHighlightsInDoc = rows.some((row) =>
@@ -2737,28 +2640,25 @@ export async function importDocxToDraft(): Promise<void> {
       useHighlights = mode === "mixed";
     }
 
+    let printBinding: Awaited<ReturnType<typeof bindMixedPrintFonts>> | null = null;
+    if (useHighlights) {
+      printBinding = await bindMixedPrintFonts(rows, res.docFontFamily ?? null);
+      rows = printBinding.rows;
+      const role1 = store.roles.find((r) => r.id === 1);
+      if (role1) role1.fontPath = printBinding.roleDefaultUri;
+    }
+
     d.paragraphs = rows.map((row) => ({
       text: cleanText(row.text),
       align: (row.align ?? 0) as 0 | 1 | 2,
       indentEm: row.indentEm ?? 0,
       runs: row.runs?.map((r) => {
         const runStyle = r.style ? { ...r.style } : undefined;
-        if (useHighlights) {
-          if (runStyle && (runStyle.roleId === 1 || runStyle.printed)) {
-            if (runStyle.fontFamily) {
-              const matched = matchSystemFont(runStyle.fontFamily);
-              if (matched) {
-                runStyle.fontPath = matched.path;
-              }
-            }
-          }
-        } else {
-          if (runStyle) {
-            runStyle.roleId = 0;
-            runStyle.printed = false;
-            runStyle.fontPath = undefined;
-            runStyle.highlight = undefined;
-          }
+        if (!useHighlights && runStyle) {
+          runStyle.roleId = 0;
+          runStyle.printed = false;
+          runStyle.fontPath = undefined;
+          runStyle.highlight = undefined;
         }
         return {
           text: cleanText(r.text),

@@ -282,6 +282,27 @@
       "family": "Liu Jian Mao Cao"
     }
   ],
+  "printFonts": [
+    {
+      "id": "noto-serif-sc",
+      "name": "思源宋体",
+      "tags": [
+        "印刷体",
+        "衬线",
+        "OFL"
+      ],
+      "fileUrl": "/api/assets/files/fonts/noto-serif-sc/NotoSerifSC-Regular.otf",
+      "previewUrl": "/api/assets/files/fonts/noto-serif-sc/preview.png",
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://scripts.sil.org/OFL_web",
+        "spdx": "OFL-1.1"
+      },
+      "sha256": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca",
+      "size": 24543080,
+      "family": "Noto Serif SC"
+    }
+  ],
   "backgrounds": [
     {
       "id": "a4-white",

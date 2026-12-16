@@ -46,7 +46,7 @@ func (h *Handlers) AssetManifest(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	for _, group := range []string{"fonts", "backgrounds", "presets"} {
+	for _, group := range []string{"fonts", "printFonts", "backgrounds", "presets"} {
 		items, _ := manifest[group].([]any)
 		for _, item := range items {
 			obj, _ := item.(map[string]any)

@@ -3,4 +3,8 @@ import type { BackgroundAsset } from "./BackgroundAsset";
 import type { FontAsset } from "./FontAsset";
 import type { PresetAsset } from "./PresetAsset";
 
-export type AssetManifest = { version: number, fonts: Array<FontAsset>, backgrounds: Array<BackgroundAsset>, presets: Array<PresetAsset>, };
+export type AssetManifest = { version: number, fonts: Array<FontAsset>, 
+/**
+ * 印刷体兜底字体；与手写字体 `fonts` 分离，不进入手写字体选择器。
+ */
+printFonts: Array<FontAsset>, backgrounds: Array<BackgroundAsset>, presets: Array<PresetAsset>, };

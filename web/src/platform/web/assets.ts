@@ -197,6 +197,7 @@ function absoluteUrl(url: string): string {
 function schedulePrune(manifest: AssetManifest): void {
   const activeUrls = new Set<string>();
   for (const font of manifest.fonts) activeUrls.add(absoluteUrl(font.fileUrl));
+  for (const font of manifest.printFonts ?? []) activeUrls.add(absoluteUrl(font.fileUrl));
   for (const background of manifest.backgrounds) activeUrls.add(absoluteUrl(background.fileUrl));
   void pruneStaleEntries(activeUrls);
 }
@@ -276,8 +277,11 @@ export async function backgroundBytes(background: BackgroundAsset): Promise<Uint
   return fetchAssetBytes(background.fileUrl, background.sha256, { label: background.name });
 }
 
-export function findFont(manifest: AssetManifest, id: string): FontAsset | undefined {
-  return manifest.fonts.find((f) => f.id === id);
+export function findManifestFont(manifest: AssetManifest, id: string): FontAsset | undefined {
+  return (
+    manifest.fonts.find((f) => f.id === id) ??
+    (manifest.printFonts ?? []).find((f) => f.id === id)
+  );
 }
 
 export function findBackground(manifest: AssetManifest, id: string): BackgroundAsset | undefined {
