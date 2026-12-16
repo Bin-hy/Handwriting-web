@@ -52,7 +52,15 @@ func main() {
 		os.Exit(1)
 	}
 	defer rdb.Close()
-	objects, err := s3.Open(cfg.S3Endpoint, cfg.S3AccessKey, cfg.S3SecretKey, cfg.S3Bucket, cfg.S3UseSSL)
+	objects, err := s3.Open(s3.Options{
+		Endpoint:       cfg.S3.Endpoint,
+		Region:         cfg.S3.Region,
+		Bucket:         cfg.S3.Bucket,
+		AccessKey:      cfg.S3.AccessKey,
+		SecretKey:      cfg.S3.SecretKey,
+		UseSSL:         cfg.S3.UseSSL,
+		ForcePathStyle: cfg.S3.ForcePathStyle,
+	})
 	if err != nil {
 		log.Error("init s3", "error", err)
 		os.Exit(1)

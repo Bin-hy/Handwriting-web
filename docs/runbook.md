@@ -10,7 +10,7 @@
 | `caddy` | 8080（映射容器 80） | API 反向代理；宿主机 Caddy 终止 TLS |
 | MySQL | 3306 | `license` 与 `handwriting` 两个 schema |
 | Redis | 6379 | 队列、限流、会话 |
-| S3 | — | 私有资产与 PDF |
+| S3 | — | 私有资产与 PDF（S3 兼容，生产推荐 Cloudflare R2）；字体桶独立配置 |
 
 ## 本地开发
 
@@ -24,8 +24,8 @@ docker exec hw-mysql mysql -uroot -proot -e "CREATE DATABASE license; CREATE DAT
 # 2. Redis
 docker run -d --name hw-redis -p 6379:6379 redis:7-alpine
 
-# 3. 本地 S3（开发用，数据在内存）
-cd backend && go run ./cmd/fake-s3 handwriting-private
+# 3. 本地 S3（开发用，数据在内存；私有桶 + 字体桶）
+cd backend && go run ./cmd/fake-s3 handwriting-private fonts-dev
 # 默认监听 :9000；可用 PORT 覆盖
 
 # 4. 迁移
@@ -40,6 +40,8 @@ KEY_KEK="$(openssl rand -base64 32)" KEY_HASH_PEPPER="$(openssl rand -hex 16)" \
 ADMIN_SESSION_SECRET="$(openssl rand -hex 16)" CSRF_SECRET="$(openssl rand -hex 16)" \
 LICENSE_DB_DSN='root:root@tcp(127.0.0.1:3306)/license?parseTime=true' \
 REDIS_ADDR=127.0.0.1:6379 LICENSE_GRPC_LISTEN_ADDR=:9090 \
+FONT_S3_ENDPOINT=127.0.0.1:9000 FONT_S3_REGION=us-east-1 FONT_S3_BUCKET=fonts-dev \
+FONT_S3_ACCESS_KEY=minio FONT_S3_SECRET_KEY=minio-secret FONT_S3_USE_SSL=false FONT_S3_FORCE_PATH_STYLE=true \
 ADMIN_BOOTSTRAP_USERNAME=root ADMIN_BOOTSTRAP_PASSWORD='change-me-at-least-12-chars' \
 go run ./cmd/license-service
 
@@ -48,7 +50,7 @@ cd backend
 HANDWRITING_DB_DSN='root:root@tcp(127.0.0.1:3306)/handwriting?parseTime=true' \
 REDIS_ADDR=127.0.0.1:6379 LICENSE_GRPC_ADDR=127.0.0.1:9090 \
 LICENSE_CLIENT_ID=xxx LICENSE_CLIENT_SECRET=xxx PRODUCT_ID=xxx \
-S3_ENDPOINT=127.0.0.1:9000 S3_BUCKET=handwriting-private S3_ACCESS_KEY=minio S3_SECRET_KEY=minio-secret \
+S3_ENDPOINT=127.0.0.1:9000 S3_REGION=us-east-1 S3_FORCE_PATH_STYLE=true S3_BUCKET=handwriting-private S3_ACCESS_KEY=minio S3_SECRET_KEY=minio-secret \
 ALLOWED_ORIGIN=http://localhost:5173 \
 go run ./cmd/handwriting-api
 
@@ -77,16 +79,24 @@ cd admin-web && pnpm e2e
 
 ### 服务器准备
 
-1. 准备域名、ICP 备案、MySQL、Redis、S3 兼容存储（私有 bucket）。
+1. 准备域名、ICP 备案、MySQL、Redis、S3 兼容对象存储（私有 bucket；生产推荐 Cloudflare R2，字体桶与私有资产桶双桶独立配置）。
 2. 在服务器克隆仓库到固定目录，例如 `/opt/handwriting-web`；该目录只用于部署，不做手工修改。
 3. 配置环境变量：
    ```bash
    cd /opt/handwriting-web
    cp deploy/env.example deploy/.env
-   # 编辑 deploy/.env：数据库、Redis、S3、KEY_KEK、pepper、ALLOWED_ORIGIN、COOKIE_*、镜像地址
+   # 编辑 deploy/.env：数据库、Redis、FONT_S3_*（字体桶）、S3_*（私有资产桶）、KEY_KEK、pepper、ALLOWED_ORIGIN、COOKIE_*、镜像地址
    ```
 4. 安装 Docker + Compose，确保部署用户能执行 `docker`。
 5. HTTPS 在宿主机 Caddy 或腾讯云 CLB 终止，转发到容器 Caddy 的 `127.0.0.1:8080`。
+
+### 对象存储切换（COS → R2）
+
+1. 在 Cloudflare R2 创建双桶与 API 令牌：字体桶 `handwriting-fonts`（令牌仅授权 `pending/*`、`fonts/*` 读写与列举（HEAD））和私有资产桶 `handwriting-private`（令牌仅授权 `assets/*`、`imports/*`、`pdf/*` 等业务前缀）；两桶均为私有读。endpoint 填 `<account_id>.r2.cloudflarestorage.com`，region `auto`，`FONT_S3_USE_SSL=true`、`S3_USE_SSL=true`，`FONT_S3_FORCE_PATH_STYLE=true`、`S3_FORCE_PATH_STYLE=true`。字体桶配置 CORS：允许管理端 Origin 与本地 `http://localhost:5173`，Methods `PUT`/`HEAD`/`GET`，Headers 至少 `Content-Type`，Expose `ETag`。
+2. 保留 key 迁移存量对象：用 rclone 或控制台把旧 COS 字体桶的 `fonts/`（如有未完成上传再带上 `pending/`）复制到 R2 字体桶，把旧私有桶的 `assets/`、`imports/`、`pdf/` 等按原 key 复制到 R2 私有资产桶；数据库记录与清单键保持不变。
+3. 备份旧 `deploy/.env` 后更新配置：删除 `COS_*`，配置 `FONT_S3_*` 与 `S3_*`（R2 的 `REGION=auto`、`FORCE_PATH_STYLE=true`、`USE_SSL=true`）；`FONT_CDN_BASE` 按当前 CDN 域名保留或调整。
+4. 部署并验收：管理端字体上传/预览/发布/下线、公共清单 URL、私有资产预签名上传下载与导出任务、`/readyz` 与日志；确认预签名 URL 的 host 为 R2 endpoint。
+5. 回滚：使用旧镜像与备份的旧 `.env`（含旧 `COS_*` 配置）重启；原 COS/旧桶对象保留不删。注意：切换后新写入 R2 的对象不会自动回到旧桶。
 
 ### GitHub 配置
 
@@ -168,15 +178,18 @@ IMAGE_TAG=<旧的12位sha> docker compose -f deploy/docker-compose.prod.yml up -
 - 密钥明文只在生成结果与卡密导出时出现；导出需要重新认证并写审计。
 - 数据库存 HMAC 哈希与 AES-GCM 密文，不存明文。
 - 生产必须设置 `COOKIE_SECURE=true` 并启用 HTTPS。
-- 建议给 MySQL/Redis/S3 使用独立账号与最小权限；S3 bucket 保持私有。
+- 建议给 MySQL/Redis/S3（R2）使用独立账号与最小权限；S3/R2 bucket 保持私有。
 
 ## 常见问题
 
 | 现象 | 排查 |
 |---|---|
 | Worker 不消费 | `XLEN render:jobs`、`XINFO GROUPS`；确认 `REDIS_URL` 与消费组 |
-| 任务一直 queued | 检查 Worker 日志、预签名 URL 是否可访问、S3 bucket 是否存在 |
-| 资产校验失败 | 预签名下载内容与 SHA-256 不一致，检查 S3 对象与上传流程 |
+| 任务一直 queued | 检查 Worker 日志、预签名 URL 是否可访问、R2/S3 bucket 是否存在 |
+| 资产校验失败 | 预签名下载内容与 SHA-256 不一致，检查对象存储对象与上传流程 |
+| 管理端字体上传开始即失败 | 字体桶 CORS 未配置或未允许管理端 Origin / `PUT`/`HEAD`/`GET` / `Content-Type`，或未暴露 `ETag`；检查 R2 桶 CORS Policy |
+| 预签名请求 403 SignatureDoesNotMatch | 检查 endpoint 是否为 `<account_id>.r2.cloudflarestorage.com`、`REGION=auto`、`FORCE_PATH_STYLE=true`、AccessKey/SecretKey 与令牌权限；确认系统时间准确且 URL host 为 R2 endpoint |
+| 字体发布/预览 HEAD 404 | 确认对象已按原 key 迁入 R2 字体桶（`pending/`、`fonts/`），且令牌覆盖对应前缀 |
 | 密钥忙碌 | 同名密钥有进行中的任务；等待巡检释放或检查 Worker |
 | 导出 403 | reauth token 过期（5 分钟）；重新验证 |
 | 卡密 CSV 打不开 | 文件带 UTF-8 BOM，Excel 应可直接打开 |

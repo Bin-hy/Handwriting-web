@@ -24,6 +24,7 @@ import (
 	"handwriting/web/backend/internal/platform/middleware"
 	"handwriting/web/backend/internal/platform/mysql"
 	"handwriting/web/backend/internal/platform/redis"
+	platforms3 "handwriting/web/backend/internal/platform/s3"
 	"handwriting/web/backend/internal/platform/server"
 )
 
@@ -62,9 +63,17 @@ func main() {
 	st := store.New(db)
 	quota := service.NewQuotaService(db, st, hasher)
 	batchService := service.NewBatchService(st, hasher, cipher)
-	fontObjects, err := fontcat.NewCOSStore(cfg.COSRegion, cfg.COSBucket, cfg.COSSecretID, cfg.COSSecretKey, time.Duration(cfg.COSPresignTTLSec)*time.Second)
+	fontObjects, err := fontcat.NewS3Store(platforms3.Options{
+		Endpoint:       cfg.FontS3.Endpoint,
+		Region:         cfg.FontS3.Region,
+		Bucket:         cfg.FontS3.Bucket,
+		AccessKey:      cfg.FontS3.AccessKey,
+		SecretKey:      cfg.FontS3.SecretKey,
+		UseSSL:         cfg.FontS3.UseSSL,
+		ForcePathStyle: cfg.FontS3.ForcePathStyle,
+	}, time.Duration(cfg.FontPresignTTLSec)*time.Second)
 	if err != nil {
-		log.Error("init cos store", "error", err)
+		log.Error("init font storage", "error", err)
 		os.Exit(1)
 	}
 	fontService := service.NewFontService(st, fontObjects, service.NewRedisUploadLocker(rdb))
