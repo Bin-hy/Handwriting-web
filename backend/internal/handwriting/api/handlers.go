@@ -128,6 +128,9 @@ func (h *Handlers) CreateExport(w http.ResponseWriter, r *http.Request) {
 	}
 	req.IP = clientIP(r)
 	req.UserAgent = r.UserAgent()
+	if req.IdempotencyKey == "" {
+		req.IdempotencyKey = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	}
 	j, err := h.jobs.CreateExport(r.Context(), req)
 	if err != nil {
 		writeExportError(w, err)
