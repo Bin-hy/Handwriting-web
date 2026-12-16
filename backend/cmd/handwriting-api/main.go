@@ -81,7 +81,7 @@ func main() {
 	hw := hwstore.New(db)
 	assetSvc := assets.New(hw, objects, cfg.ProductID, cfg.AssetTTL)
 	publisher := render.NewPublisher(rdb, cfg.RenderJobStream)
-	jobSvc := job.New(hw, hw, licenseClient, publisher, objects, cfg.ProductID, cfg.DefaultMaxPagesPerJob, cfg.PDFTTL)
+	jobSvc := job.New(hw, hw, licenseClient, publisher, objects, cfg.ProductID, cfg.DefaultMaxPagesPerJob, cfg.PDFTTL, cfg.LicenseClientSecret)
 	importPublisher := importjob.NewPublisher(rdb, cfg.ImportJobStream)
 	importSvc := importjob.New(hw, objects, importPublisher, cfg.ProductID, cfg.ImportMaxBytes, cfg.ImportMaxPages, cfg.ImportPageTTL)
 
@@ -103,7 +103,7 @@ func main() {
 		}
 	}()
 
-	reconciler := reconcile.New(hw, licenseClient, importSvc, objects, log)
+	reconciler := reconcile.New(hw, licenseClient, importSvc, objects, jobSvc, log)
 	go reconciler.Run(ctx)
 
 	handler := api.NewRouter(api.NewHandlers(assetSvc, jobSvc, importSvc, cfg.PublicAPIBase, cfg.FontCDNBase, fontProvider,

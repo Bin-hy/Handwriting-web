@@ -33,11 +33,16 @@ type Objects interface {
 	Delete(ctx context.Context, key string) error
 }
 
+type LocalGrants interface {
+	ReleaseExpiredLocalGrants(ctx context.Context) error
+}
+
 type Runner struct {
 	store         Store
 	license       License
 	imports       ImportJobs
 	objects       Objects
+	localGrants   LocalGrants
 	log           *slog.Logger
 	stuckAfter    time.Duration
 	jobInterval   time.Duration
@@ -45,9 +50,9 @@ type Runner struct {
 	now           func() time.Time
 }
 
-func New(st Store, license License, imports ImportJobs, objects Objects, log *slog.Logger) *Runner {
+func New(st Store, license License, imports ImportJobs, objects Objects, localGrants LocalGrants, log *slog.Logger) *Runner {
 	return &Runner{
-		store: st, license: license, imports: imports, objects: objects, log: log,
+		store: st, license: license, imports: imports, objects: objects, localGrants: localGrants, log: log,
 		stuckAfter: 45 * time.Minute, jobInterval: 5 * time.Minute, assetInterval: time.Hour,
 		now: func() time.Time { return time.Now().UTC() },
 	}
@@ -63,6 +68,7 @@ func (r *Runner) Run(ctx context.Context) {
 	r.sweepStuckImports(ctx)
 	r.sweepAssets(ctx)
 	r.sweepExpiredImports(ctx)
+	r.sweepExpiredLocalGrants(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -71,9 +77,19 @@ func (r *Runner) Run(ctx context.Context) {
 			r.sweepStuck(ctx)
 			r.sweepStuckImports(ctx)
 			r.sweepExpiredImports(ctx)
+			r.sweepExpiredLocalGrants(ctx)
 		case <-assetTicker.C:
 			r.sweepAssets(ctx)
 		}
+	}
+}
+
+func (r *Runner) sweepExpiredLocalGrants(ctx context.Context) {
+	if r.localGrants == nil {
+		return
+	}
+	if err := r.localGrants.ReleaseExpiredLocalGrants(ctx); err != nil {
+		r.log.Error("reconcile expired local grants", "error", err)
 	}
 }
 
