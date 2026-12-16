@@ -494,8 +494,8 @@ function expandRegions(): void {
 
     <!-- ============ 主按钮行 ============ -->
     <div class="action-bar">
-      <NButton type="primary" :loading="store.exportBusy" @click="exportFiles()">导出图片</NButton>
-      <NButton type="primary" secondary :loading="store.exportBusy" @click="exportPdf()">导出 PDF</NButton>
+      <NButton type="primary" :loading="store.exportBusy" :disabled="store.exportBusy" @click="exportFiles()">导出图片</NButton>
+      <NButton type="primary" secondary :loading="store.exportBusy" :disabled="store.exportBusy" @click="exportPdf()">导出 PDF</NButton>
     </div>
     <div v-if="store.exportProgress" class="export-progress">{{ store.exportProgress }}</div>
     <div class="license-entry">
