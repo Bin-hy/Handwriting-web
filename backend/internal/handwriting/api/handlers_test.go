@@ -51,6 +51,26 @@ func (f *fakeExportStore) AppendEvent(context.Context, string, string, string, t
 	return nil
 }
 
+func (f *fakeExportStore) GetLocalGrantByID(context.Context, string, string) (*domain.LocalExportGrant, error) {
+	return nil, sql.ErrNoRows
+}
+
+func (f *fakeExportStore) GetLocalGrantByIdempotency(context.Context, string, string) (*domain.LocalExportGrant, error) {
+	return nil, sql.ErrNoRows
+}
+
+func (f *fakeExportStore) CreateLocalGrant(context.Context, *domain.LocalExportGrant) error {
+	return nil
+}
+
+func (f *fakeExportStore) UpdateLocalGrantStatus(context.Context, string, string, domain.LocalGrantStatus, time.Time) error {
+	return nil
+}
+
+func (f *fakeExportStore) ListExpiredLocalGrants(context.Context, time.Time, int) ([]*domain.LocalExportGrant, error) {
+	return nil, nil
+}
+
 type fakeExportAssets struct{}
 
 func (fakeExportAssets) GetAssetsByIDs(context.Context, string, []string) ([]*domain.Asset, error) {
@@ -93,7 +113,7 @@ func (fakeExportObjects) Delete(context.Context, string) error { return nil }
 func TestCreateExportReadsIdempotencyHeader(t *testing.T) {
 	store := &fakeExportStore{}
 	lic := &fakeExportLicense{}
-	svc := job.New(store, fakeExportAssets{}, lic, fakeExportPublisher{}, fakeExportObjects{}, "product", 100, time.Hour)
+	svc := job.New(store, fakeExportAssets{}, lic, fakeExportPublisher{}, fakeExportObjects{}, "product", 100, time.Hour, "test-secret")
 	h := &Handlers{jobs: svc}
 
 	body := `{"key":"HW-TEST-KEY","format":"pdf","params_format":"ui","pages":1,"seed":1,"params":{},"assets":[]}`
