@@ -14,10 +14,3 @@ hw-api.gataccay.com {
 		respond "ok" 200
 	}
 }
-
-hw-oss.gataccay.com {
-	encode zstd gzip
-	reverse_proxy host.docker.internal:9000 {
-		header_up Host {host}
-	}
-}

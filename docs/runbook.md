@@ -136,7 +136,7 @@ IMAGE_TAG=<旧的12位sha> docker compose -f deploy/docker-compose.prod.yml up -
 
 管理后台与 Web 客户端建议部署到腾讯云 CloudBase 静态托管，详见 [deploy/cloudbase.md](../deploy/cloudbase.md)。核心注意点：
 
-- 构建时设置 `VITE_API_BASE=https://api.example.com/admin/api/v1`（客户端为 `/api/v1`）。
+- 管理端构建设置 `VITE_API_BASE=https://api.example.com/admin/api/v1`；C 端 Web 只填 origin（如 `https://api.example.com`，代码内部拼接 `/api/assets/manifest`）。
 - 自定义域名需 ICP；管理后台与 API 用同一主域名的子域，Cookie `SameSite=Lax` 才能跨子域发送。
 - 后端 `ALLOWED_ORIGIN` 必须等于前端 Origin；跨站场景改用 `COOKIE_SAME_SITE=none` + `COOKIE_SECURE=true`。
 

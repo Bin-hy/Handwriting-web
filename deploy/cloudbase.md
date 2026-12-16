@@ -125,12 +125,12 @@ api.example.com {
 Web 客户端（另一个迁移仓库/产物）同样可放 CloudBase：
 
 ```bash
-VITE_API_BASE=https://api.example.com/api/v1 pnpm build
+VITE_API_BASE=https://api.example.com pnpm build
 ```
 
 注意：
 
-- 客户端调的是 `handwriting-api` 的 `/api/v1`，不是管理端的 `/admin/api/v1`。
+- C 端 Web 的 `VITE_API_BASE` 只填 origin，**不要带 `/api/v1`**：代码内部固定拼接 `/api/assets/manifest`，多带前缀会请求成 `/api/v1/api/assets/manifest` 并返回 404。
 - WASM 文件需要正确的 `application/wasm` MIME；若控制台未自动识别，在响应头配置。
 - 只有使用 SharedArrayBuffer/多线程时才需要 COOP/COEP 响应头；普通 WASM 不需要。
 
@@ -143,6 +143,7 @@ VITE_API_BASE=https://api.example.com/api/v1 pnpm build
 | 刷新子页面 404 | 未配置 SPA 回退到 `index.html` |
 | 页面加载旧版本 | `index.html` 被 CDN 缓存；设置为 no-cache |
 | API 请求到 CloudBase 域名 | `VITE_API_BASE` 未设置或构建时未生效 |
+| 清单报 404，路径含 `/api/v1/api/...` | C 端构建的 `VITE_API_BASE` 多带了 `/api/v1`，只填 origin |
 | Cookie 不下发 | `COOKIE_SECURE=true` 但站点不是 HTTPS；或 `SameSite=None` 未配 Secure |
 
 ## 11. 建议
