@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from "vue";
+import { computed, defineAsyncComponent, h, onBeforeUnmount, onMounted, watch } from "vue";
 import { darkTheme, NButton, NConfigProvider, NDialogProvider, NMessageProvider, NPopselect } from "naive-ui";
 import type { GlobalThemeOverrides } from "naive-ui";
 import PreviewPane from "./components/PreviewPane.vue";
@@ -15,6 +15,7 @@ import {
   buildParams,
   cancelRegionEdit,
   clearShapeSelection,
+  closeWordEditor,
   cycleThemePreference,
   deleteShape,
   doRender,
@@ -104,6 +105,23 @@ const activeOverrides = computed(() =>
   isDarkActive() ? darkThemeOverrides : lightThemeOverrides
 );
 
+// Word 编辑器（eigenpal/docx-editor）体积较大，按需加载，避免进入首屏入口包
+const WordEditorModal = defineAsyncComponent({
+  loader: () => import("./components/WordEditorModal.vue"),
+  loadingComponent: {
+    render: () =>
+      h(
+        "div",
+        {
+          style:
+            "position:fixed;inset:0;z-index:1400;display:grid;place-items:center;" +
+            "background:rgba(0,0,0,.45);color:#fff;font-size:13px",
+        },
+        "正在加载 Word 编辑器…",
+      ),
+  },
+});
+
 
 // 自动预览：任意参数/段落/区域变化后防抖 300ms 渲染（对齐 README 承诺的行为）
 const paramSnapshot = computed(() => JSON.stringify(buildParams()));
@@ -170,7 +188,8 @@ function hasOpenModal(): boolean {
     store.helpModalOpen ||
     store.aboutModalOpen ||
     store.updateModalOpen ||
-    store.onboardingOpen
+    store.onboardingOpen ||
+    store.wordEditorOpen
   );
 }
 
@@ -255,6 +274,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
         <UpdateModal />
         <LicenseKeyModal />
         <FirstRunModal />
+        <WordEditorModal v-if="store.wordEditorOpen" @close="closeWordEditor" />
       </NMessageProvider>
     </NDialogProvider>
   </NConfigProvider>

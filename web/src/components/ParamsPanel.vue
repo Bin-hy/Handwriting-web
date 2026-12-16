@@ -45,6 +45,7 @@ import {
   loadPresetFromDialog,
   openLicenseModal,
   openTextEditor,
+  openWordEditor,
   resetAutoFit,
   runAutoFit,
   savePanelCollapseState,
@@ -263,8 +264,11 @@ function expandRegions(): void {
           <div class="import-entry">
             <div class="import-entry-head">
               <NButton size="small" @click="importDocx()">导入 Word 正文 (.docx)</NButton>
+              <NButton size="small" secondary @click="openWordEditor()">Word 编辑器</NButton>
             </div>
-            <div class="import-entry-desc">导入为待处理文本，保留文档中的对齐、缩进与高亮 / 角色标记</div>
+            <div class="import-entry-desc">
+              导入为待处理文本，保留文档中的对齐、缩进与高亮 / 角色标记；也可先在 Word 编辑器里排版，再一键用于手写
+            </div>
           </div>
 
           <div class="import-entry">

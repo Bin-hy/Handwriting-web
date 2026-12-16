@@ -552,6 +552,7 @@ export const store = reactive({
   // ---- 关于与版本更新 ----
   aboutModalOpen: false,
   helpModalOpen: false,
+  wordEditorOpen: false,
   helpTab: "quickstart",
   updateModalOpen: false,
   updateInfo: null as UpdateInfo | null,
@@ -1499,6 +1500,16 @@ export function askDocumentImportMode(): Promise<"detect" | "pure" | "cancel"> {
 export async function importDocx(): Promise<void> {
   const p = await dialogs.pickDocx();
   if (!p) return;
+  await importDocxFromPath(p);
+}
+
+/** 从 Word 编辑器保存出的 DOCX 字节导入到手写正文；返回是否真正完成导入。 */
+export async function importDocxBytes(bytes: Uint8Array, name: string): Promise<boolean> {
+  const p = api.registerDocx(bytes, name);
+  return importDocxFromPath(p);
+}
+
+async function importDocxFromPath(p: string): Promise<boolean> {
   await ensureUsableFont();
 
   // Word 正文会覆盖当前内容：文档/区域/图形/已输入文字任一存在时都先确认
@@ -1508,7 +1519,7 @@ export async function importDocx(): Promise<void> {
   const hadText = hasTextContent();
   if (hadDoc || hadRegions || hadShapes || hadText) {
     const ok = await confirmReplaceContent();
-    if (!ok) return;
+    if (!ok) return false;
   }
 
   try {
@@ -1530,7 +1541,7 @@ export async function importDocx(): Promise<void> {
     let useHighlights = false;
     if (hasHighlightsInDoc) {
       const mode = await askDocxHighlightMode();
-      if (mode === "cancel") return;
+      if (mode === "cancel") return false;
       useHighlights = mode === "mixed";
     }
 
@@ -1663,8 +1674,10 @@ export async function importDocx(): Promise<void> {
     focusPara(store.paragraphs[0].id, 0);
     store.status = `已导入 ${rows.length} 个段落${useHighlights ? "（混合填空模式）" : "（全文手写模式）"}`;
     scheduleRender();
+    return true;
   } catch (e) {
     store.status = `导入 docx 失败：${e}`;
+    return false;
   }
 }
 
@@ -3302,6 +3315,14 @@ export function openHelpModal(tab = "quickstart"): void {
 
 export function closeHelpModal(): void {
   store.helpModalOpen = false;
+}
+
+export function openWordEditor(): void {
+  store.wordEditorOpen = true;
+}
+
+export function closeWordEditor(): void {
+  store.wordEditorOpen = false;
 }
 
 export function openUpdateModal(info?: UpdateInfo): void {

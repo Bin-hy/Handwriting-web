@@ -15,6 +15,7 @@ import {
   importDocument,
   loadSample,
   openTextEditor,
+  openWordEditor,
   store,
 } from "../store";
 
@@ -91,6 +92,9 @@ async function pickPaper(): Promise<void> {
         @click="run('docx', importDocx)"
       >
         导入 Word 正文
+      </NButton>
+      <NButton size="large" @click="openWordEditor()">
+        Word 编辑器
       </NButton>
       <NButton
         size="large"

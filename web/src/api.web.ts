@@ -136,6 +136,13 @@ export const api = {
     return getClient().parseDocx(bytes, fontSize);
   },
 
+  /** 把内存中的 DOCX 字节登记为本地文件，返回可供 importDocx 使用的路径。 */
+  registerDocx(bytes: Uint8Array, name: string): string {
+    const fileName = name.toLowerCase().endsWith(".docx") ? name : `${name}.docx`;
+    const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    return registerFile(new File([bytes.slice().buffer], fileName, { type }));
+  },
+
   async importDocument(
     path: string,
     extractRegions?: boolean,

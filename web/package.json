@@ -10,6 +10,11 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@docx-editor.dev/core": "2.45.1",
+    "@docx-editor.dev/fonts": "2.45.1",
+    "@docx-editor.dev/fonts-cjk": "2.45.1",
+    "@docx-editor.dev/i18n": "2.45.1",
+    "@docx-editor.dev/vue": "2.45.1",
     "@vueuse/core": "^14",
     "naive-ui": "^2.43",
     "vue": "^3.5"
