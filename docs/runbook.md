@@ -85,14 +85,14 @@ cd admin-web && pnpm e2e
    ```bash
    cd /opt/handwriting-web
    cp deploy/env.example deploy/.env
-   # 编辑 deploy/.env：数据库、Redis、FONT_S3_*（字体桶）、S3_*（私有资产桶）、KEY_KEK、pepper、ALLOWED_ORIGIN、COOKIE_*、镜像地址
+   # 编辑 deploy/.env：数据库、Redis、FONT_S3_*（字体桶）、S3_*（私有资产桶）、CLOUDFLARE_API_TOKEN（R2 桶 CORS 自动配置）、KEY_KEK、pepper、ALLOWED_ORIGIN、COOKIE_*、镜像地址
    ```
 4. 安装 Docker + Compose，确保部署用户能执行 `docker`。
 5. HTTPS 在宿主机 Caddy 或腾讯云 CLB 终止，转发到容器 Caddy 的 `127.0.0.1:8080`。
 
 ### 对象存储切换（COS → R2）
 
-1. 在 Cloudflare R2 创建双桶与 API 令牌：字体桶 `handwriting-fonts`（令牌仅授权 `pending/*`、`fonts/*` 读写与列举（HEAD））和私有资产桶 `handwriting-private`（令牌仅授权 `assets/*`、`imports/*`、`pdf/*` 等业务前缀）；两桶均为私有读。endpoint 填 `<account_id>.r2.cloudflarestorage.com`，region `auto`，`FONT_S3_USE_SSL=true`、`S3_USE_SSL=true`，`FONT_S3_FORCE_PATH_STYLE=true`、`S3_FORCE_PATH_STYLE=true`。字体桶配置 CORS：允许管理端 Origin 与本地 `http://localhost:5173`，Methods `PUT`/`HEAD`/`GET`，Headers 至少 `Content-Type`，Expose `ETag`。
+1. 在 Cloudflare R2 创建双桶与 API 令牌：字体桶 `handwriting-fonts`（令牌仅授权 `pending/*`、`fonts/*` 读写与列举（HEAD））和私有资产桶 `handwriting-private`（令牌仅授权 `assets/*`、`imports/*`、`pdf/*` 等业务前缀）；两桶均为私有读。endpoint 填 `<account_id>.r2.cloudflarestorage.com`，region `auto`，`FONT_S3_USE_SSL=true`、`S3_USE_SSL=true`，`FONT_S3_FORCE_PATH_STYLE=true`、`S3_FORCE_PATH_STYLE=true`。两个桶的 CORS 由部署脚本 `deploy/configure-r2-cors.sh` 自动刷新（允许来源取 `ALLOWED_ORIGIN`、`HANDWRITING_ALLOWED_ORIGINS` 及 `http://localhost:5173`，Methods `PUT`/`GET`/`HEAD`，Headers `Content-Type`/`Range`，Expose `ETag`）；需在服务器 `deploy/.env` 配置账号级 `CLOUDFLARE_API_TOKEN`（具备 R2 桶 CORS 配置编辑权限）。
 2. 保留 key 迁移存量对象：用 rclone 或控制台把旧 COS 字体桶的 `fonts/`（如有未完成上传再带上 `pending/`）复制到 R2 字体桶，把旧私有桶的 `assets/`、`imports/`、`pdf/` 等按原 key 复制到 R2 私有资产桶；数据库记录与清单键保持不变。
 3. 备份旧 `deploy/.env` 后更新配置：删除 `COS_*`，配置 `FONT_S3_*` 与 `S3_*`（R2 的 `REGION=auto`、`FORCE_PATH_STYLE=true`、`USE_SSL=true`）；`FONT_CDN_BASE` 按当前 CDN 域名保留或调整。
 4. 部署并验收：管理端字体上传/预览/发布/下线、公共清单 URL、私有资产预签名上传下载与导出任务、`/readyz` 与日志；确认预签名 URL 的 host 为 R2 endpoint。
