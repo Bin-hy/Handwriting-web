@@ -10,6 +10,10 @@ export class Renderer {
      */
     auto_fit(font_uri: string, background_uri: string, options_json: string): string;
     clear_assets(): void;
+    /**
+     * 逐页渲染并组装 300 DPI PDF 字节；每页完成后回调 `on_progress(currentPage, totalPages)`。
+     */
+    export_pdf(params_json: string, seed: bigint, on_progress: Function): Uint8Array;
     constructor();
     /**
      * 页面总数（用于分页控件）。
@@ -40,18 +44,19 @@ export interface InitOutput {
     readonly __wbg_renderer_free: (a: number, b: number) => void;
     readonly renderer_auto_fit: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly renderer_clear_assets: (a: number) => void;
+    readonly renderer_export_pdf: (a: number, b: number, c: number, d: number, e: bigint, f: any) => void;
     readonly renderer_new: () => number;
     readonly renderer_page_count: (a: number, b: number, c: number, d: number, e: bigint) => void;
     readonly renderer_parse_docx: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly renderer_put_asset: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly renderer_render_page: (a: number, b: number, c: number, d: number, e: number, f: bigint) => void;
     readonly renderer_render_preview: (a: number, b: number, c: number, d: number, e: bigint) => void;
-    readonly __wbindgen_export: (a: number, b: number, c: number) => void;
-    readonly __wbindgen_export2: (a: number) => void;
-    readonly __wbindgen_export3: () => number;
+    readonly __wbindgen_export: (a: number, b: number) => number;
+    readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_export4: (a: number) => void;
+    readonly __wbindgen_export5: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __wbindgen_export4: (a: number, b: number) => number;
-    readonly __wbindgen_export5: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
     readonly __wbindgen_export6: (a: number) => void;
     readonly __wbindgen_start: () => void;
