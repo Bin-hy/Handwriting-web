@@ -24,6 +24,7 @@ import {
   type HandwritingCommandResult,
 } from "./useHandwritingFormatting";
 import { useWordDocumentSession } from "./useWordDocumentSession";
+import { usePdfExport } from "./pdfExport";
 import type { WordEditorColorMode } from "./types";
 
 const router = useRouter();
@@ -95,10 +96,10 @@ const {
 
 const initializing = ref(true);
 const listOpen = ref(false);
-const busy = computed(() => initializing.value || loadingDocument.value || importing.value);
 const docName = computed(() => activeDocument.value?.name ?? "未命名文档.docx");
 
 const editorInstance = ref<Editor | null>(null);
+const stageEl = ref<HTMLElement | null>(null);
 const uploading = ref(false);
 const pageFileInput = ref<HTMLInputElement | null>(null);
 
@@ -108,6 +109,74 @@ const fontState = useEditorHandwritingFonts((family) => {
 const { fonts, options: fontOptions } = fontState;
 const { state: selectionState, refresh: refreshSelection, applyFont, applyFontSize, toggleBold } =
   useHandwritingFormatting(editorInstance);
+
+function askDialog(options: {
+  type: "info" | "warning";
+  title: string;
+  content: string;
+  positiveText: string;
+  negativeText: string;
+}): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: boolean): void => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const handlers = {
+      title: options.title,
+      content: options.content,
+      positiveText: options.positiveText,
+      negativeText: options.negativeText,
+      onPositiveClick: () => {
+        finish(true);
+      },
+      onNegativeClick: () => {
+        finish(false);
+      },
+      onClose: () => {
+        finish(false);
+      },
+      onCancel: () => {
+        finish(false);
+      },
+    };
+    if (options.type === "warning") dialog.warning(handlers);
+    else dialog.info(handlers);
+  });
+}
+
+const {
+  exporting,
+  exportActive,
+  dispose: disposePdfExport,
+} = usePdfExport({
+  stageEl: () => stageEl.value,
+  documentName: () => activeDocument.value?.name ?? "未命名文档.docx",
+  fontState,
+  confirmFontFallback: (families) =>
+    askDialog({
+      type: "warning",
+      title: "部分手写字体未加载",
+      content: `字体「${families.join("、")}」加载失败，导出的 PDF 中对应文字将按回退字体显示。是否继续导出？`,
+      positiveText: "继续导出",
+      negativeText: "取消",
+    }),
+  confirmPrintHint: (fileName) =>
+    askDialog({
+      type: "info",
+      title: "导出 PDF",
+      content: `接下来将打开浏览器打印窗口。请在「目标打印机」中选择「另存为 PDF」（或「存储为 PDF」），默认文件名为「${fileName}」。`,
+      positiveText: "打开打印窗口",
+      negativeText: "取消",
+    }),
+  reportError: (msg) => message.error(msg),
+});
+
+const busy = computed(
+  () => initializing.value || loadingDocument.value || importing.value || exporting.value,
+);
 
 watch(fontState.assetError, (error) => {
   if (error) message.warning(`素材库字体清单加载失败，仅显示本机字体：${error}`);
@@ -141,6 +210,7 @@ const saveStatusTitle = computed(() =>
 );
 
 function goBack(): void {
+  if (exporting.value) return;
   void router.push("/");
 }
 
@@ -253,11 +323,6 @@ function handleDelete(id: string): void {
   });
 }
 
-function download(): void {
-  if (busy.value) return;
-  void session.downloadActive();
-}
-
 function dismissError(): void {
   storageError.value = null;
 }
@@ -304,6 +369,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("pagehide", onPageHide);
   window.removeEventListener("beforeunload", onBeforeUnload);
   window.removeEventListener("keydown", onWindowKeydown);
+  disposePdfExport();
   session.dispose();
   unmountDiscreteApi();
 });
@@ -316,7 +382,13 @@ onBeforeUnmount(() => {
         <div class="word-editor-page" :class="prefersDark ? 'is-dark' : 'is-light'">
           <header class="we-header">
             <div class="we-header-left">
-              <NButton size="small" quaternary aria-label="返回手写" @click="goBack">
+              <NButton
+                size="small"
+                quaternary
+                aria-label="返回手写"
+                :disabled="exporting"
+                @click="goBack"
+              >
                 <span class="we-back-arrow">←</span><span class="we-back-label"> 返回手写</span>
               </NButton>
               <strong class="we-title" :title="docName">{{ docName }}</strong>
@@ -355,10 +427,11 @@ onBeforeUnmount(() => {
               <NButton
                 size="small"
                 secondary
-                :disabled="busy || !activeDocument || !editorReady"
-                @click="download"
+                :disabled="busy || !activeDocument || !editorReady || exporting"
+                :loading="exporting"
+                @click="exportActive"
               >
-                下载 DOCX
+                {{ exporting ? "正在准备…" : "导出 PDF" }}
               </NButton>
             </div>
           </header>
@@ -388,7 +461,7 @@ onBeforeUnmount(() => {
               @delete="handleDelete"
             />
 
-            <main class="we-main">
+            <main ref="stageEl" class="we-main">
               <div v-show="activeDocument" class="we-stage">
                 <DocxEditor
                   document="blank"

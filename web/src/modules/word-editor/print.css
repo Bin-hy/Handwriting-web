@@ -1,0 +1,129 @@
+/* Word 编辑器 PDF 导出：屏幕隐藏打印面，打印时仅输出打印面并按文档页面分页 */
+
+.we-print-root {
+  display: none;
+}
+
+@media print {
+  html.we-printing,
+  body.we-printing {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .we-print-root {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body.we-printing > :not(.we-print-root) {
+    display: none !important;
+  }
+
+  .we-print-root {
+    display: block !important;
+  }
+
+  .we-print-root .docx-editor {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color-scheme: light !important;
+    --doc-bg: #f8f9fa;
+    --doc-surface: #ffffff;
+    --doc-card: #f8fbff;
+    --doc-text: #1f2328;
+    --doc-page-bg: #ffffff;
+    --doc-page-bg-rendered: #ffffff;
+    --doc-page-text: #000000;
+  }
+
+  .we-print-root .docx-editor > *,
+  .we-print-root .docx-editor-one-surface,
+  .we-print-root .docx-editor-one-surface__viewport,
+  .we-print-root .docx-editor__scroll-container,
+  .we-print-root .docx-content-mount,
+  .we-print-root .docx-paginated-surface,
+  .we-print-root .we-print-pages {
+    position: static !important;
+    display: block !important;
+    flex: none !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    zoom: 1 !important;
+  }
+
+  .we-print-root .docx-pages {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    zoom: 1 !important;
+    outline: none !important;
+    background: transparent !important;
+  }
+
+  .we-print-root .docx-page {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    zoom: 1 !important;
+    overflow: hidden !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+    background-color: var(--doc-page-bg, #fff);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .we-print-root .docx-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .we-print-root .docx-page-content {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .we-print-root .docx-hf--placeholder,
+  .we-print-root [class*="overlay"],
+  .we-print-root .docx-table-select-layer,
+  .we-print-root .docx-drop-overlay,
+  .we-print-root .docx-table-furniture,
+  .we-print-root .docx-text-form-status {
+    display: none !important;
+  }
+}

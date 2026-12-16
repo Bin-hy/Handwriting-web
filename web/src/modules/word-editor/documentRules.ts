@@ -21,6 +21,11 @@ export function uniqueDocumentName(raw: string, existingNames: readonly string[]
   }
 }
 
+export function toPdfFileName(docName: string): string {
+  const base = stripDocxExt(docName.trim()).trim();
+  return `${base || "未命名"}.pdf`;
+}
+
 export function nextActiveIdAfterDelete(
   docs: readonly { id: string }[],
   deletedId: string,

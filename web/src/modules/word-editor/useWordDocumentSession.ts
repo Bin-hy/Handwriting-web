@@ -40,7 +40,6 @@ export interface WordDocumentSession {
   openDocument(id: string): Promise<void>;
   renameDocument(id: string, name: string): Promise<boolean>;
   deleteDocument(id: string): Promise<void>;
-  downloadActive(): Promise<void>;
   flushSave(): Promise<void>;
   dispose(): void;
 }
@@ -433,26 +432,6 @@ export function useWordDocumentSession(): WordDocumentSession {
     }
   }
 
-  async function downloadActive(): Promise<void> {
-    const meta = activeDocument.value;
-    const currentEditor = editor;
-    if (!meta || !currentEditor) return;
-    try {
-      const bytes = await currentEditor.save();
-      const blob = new Blob([bytes], {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = withDocxExt(meta.name);
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      reportError(err, "下载 DOCX 失败");
-    }
-  }
-
   function flushSave(): Promise<void> {
     return autosave.flush();
   }
@@ -481,7 +460,6 @@ export function useWordDocumentSession(): WordDocumentSession {
     openDocument,
     renameDocument,
     deleteDocument,
-    downloadActive,
     flushSave,
     dispose,
   };
