@@ -22,10 +22,10 @@ func validLicenseEnv() map[string]string {
 		"KEY_KEK":              base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		"ADMIN_SESSION_SECRET": "session",
 		"CSRF_SECRET":          "csrf",
-		"COS_REGION":           "ap-guangzhou",
-		"COS_BUCKET":           "handwriting-fonts-1250000000",
-		"COS_SECRET_ID":        "cos-id",
-		"COS_SECRET_KEY":       "cos-key",
+		"FONT_S3_ENDPOINT":     "127.0.0.1:9000",
+		"FONT_S3_BUCKET":       "handwriting-fonts",
+		"FONT_S3_ACCESS_KEY":   "font-access",
+		"FONT_S3_SECRET_KEY":   "font-secret",
 	}
 }
 
@@ -61,12 +61,69 @@ func TestLoadLicenseValid(t *testing.T) {
 	if cfg.AllowedOrigin != "http://localhost:5173" {
 		t.Fatalf("unexpected origin: %q", cfg.AllowedOrigin)
 	}
+	if cfg.FontS3.Endpoint != "127.0.0.1:9000" || cfg.FontS3.Bucket != "handwriting-fonts" ||
+		cfg.FontS3.AccessKey != "font-access" || cfg.FontS3.SecretKey != "font-secret" {
+		t.Fatalf("unexpected font s3 config: %+v", cfg.FontS3)
+	}
+	if cfg.FontS3.Region != "us-east-1" || !cfg.FontS3.UseSSL || cfg.FontS3.ForcePathStyle {
+		t.Fatalf("unexpected font s3 defaults: %+v", cfg.FontS3)
+	}
+	if cfg.FontPresignTTLSec != 900 {
+		t.Fatalf("font presign ttl = %d, want 900", cfg.FontPresignTTLSec)
+	}
+}
+
+func TestLoadLicenseFontS3Overrides(t *testing.T) {
+	values := validLicenseEnv()
+	values["FONT_S3_REGION"] = "auto"
+	values["FONT_S3_USE_SSL"] = "false"
+	values["FONT_S3_FORCE_PATH_STYLE"] = "true"
+	values["FONT_S3_PRESIGN_TTL_SECONDS"] = "300"
+
+	cfg, err := loadFrom(RoleLicense, env(values))
+	if err != nil {
+		t.Fatalf("load license: %v", err)
+	}
+	if cfg.FontS3.Region != "auto" || cfg.FontS3.UseSSL || !cfg.FontS3.ForcePathStyle {
+		t.Fatalf("font s3 overrides not applied: %+v", cfg.FontS3)
+	}
+	if cfg.FontPresignTTLSec != 300 {
+		t.Fatalf("font presign ttl = %d, want 300", cfg.FontPresignTTLSec)
+	}
+}
+
+func TestLoadLicenseMissingFontS3(t *testing.T) {
+	for _, key := range []string{"FONT_S3_ENDPOINT", "FONT_S3_BUCKET", "FONT_S3_ACCESS_KEY", "FONT_S3_SECRET_KEY"} {
+		t.Run(key, func(t *testing.T) {
+			values := validLicenseEnv()
+			delete(values, key)
+			_, err := loadFrom(RoleLicense, env(values))
+			if err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("expected %s error, got %v", key, err)
+			}
+		})
+	}
+}
+
+func TestLoadLicenseInvalidFontPresignTTL(t *testing.T) {
+	for _, raw := range []string{"0", "901"} {
+		t.Run(raw, func(t *testing.T) {
+			values := validLicenseEnv()
+			values["FONT_S3_PRESIGN_TTL_SECONDS"] = raw
+			_, err := loadFrom(RoleLicense, env(values))
+			if err == nil || !strings.Contains(err.Error(), "FONT_S3_PRESIGN_TTL_SECONDS") {
+				t.Fatalf("expected TTL error, got %v", err)
+			}
+		})
+	}
 }
 
 func TestLoadHandwritingValidAndOverrides(t *testing.T) {
 	values := validHandwritingEnv()
 	values["REDIS_DB"] = "3"
 	values["S3_USE_SSL"] = "true"
+	values["S3_REGION"] = "auto"
+	values["S3_FORCE_PATH_STYLE"] = "true"
 	values["PDF_TTL_HOURS"] = "48"
 	values["DEFAULT_MAX_PAGES_PER_JOB"] = "80"
 
@@ -74,8 +131,8 @@ func TestLoadHandwritingValidAndOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load handwriting: %v", err)
 	}
-	if cfg.RedisDB != 3 || !cfg.S3UseSSL {
-		t.Fatalf("overrides not applied: db=%d ssl=%v", cfg.RedisDB, cfg.S3UseSSL)
+	if cfg.RedisDB != 3 || !cfg.S3.UseSSL || cfg.S3.Region != "auto" || !cfg.S3.ForcePathStyle {
+		t.Fatalf("overrides not applied: db=%d s3=%+v", cfg.RedisDB, cfg.S3)
 	}
 	if cfg.PDFTTL != 48*time.Hour {
 		t.Fatalf("pdf ttl = %v, want 48h", cfg.PDFTTL)
@@ -125,5 +182,44 @@ func TestDefaultForTest(t *testing.T) {
 	cfg := DefaultForTest()
 	if cfg.RedisAddr == "" || len(cfg.KeyKEK) != 32 || cfg.DefaultMaxPagesPerJob != 100 {
 		t.Fatalf("incomplete test config: %+v", cfg)
+	}
+	if cfg.FontS3.Bucket == "" || cfg.FontPresignTTLSec != 900 || cfg.S3.Bucket == "" {
+		t.Fatalf("incomplete storage test config: %+v", cfg)
+	}
+}
+
+func TestParseFontStorageDefaults(t *testing.T) {
+	fs, errs := parseFontStorage(env(map[string]string{
+		"FONT_S3_ENDPOINT":   "127.0.0.1:9000",
+		"FONT_S3_BUCKET":     "handwriting-fonts",
+		"FONT_S3_ACCESS_KEY": "font-access",
+		"FONT_S3_SECRET_KEY": "font-secret",
+	}))
+	if len(errs) != 0 {
+		t.Fatalf("unexpected errors: %v", errs)
+	}
+	if fs.S3.Region != "us-east-1" || !fs.S3.UseSSL || fs.S3.ForcePathStyle {
+		t.Fatalf("unexpected defaults: %+v", fs.S3)
+	}
+	if fs.PresignTTL != 900*time.Second {
+		t.Fatalf("presign ttl = %v, want 15m", fs.PresignTTL)
+	}
+}
+
+func TestParseFontStorageMissingRequired(t *testing.T) {
+	for _, key := range []string{"FONT_S3_ENDPOINT", "FONT_S3_BUCKET", "FONT_S3_ACCESS_KEY", "FONT_S3_SECRET_KEY"} {
+		t.Run(key, func(t *testing.T) {
+			values := map[string]string{
+				"FONT_S3_ENDPOINT":   "127.0.0.1:9000",
+				"FONT_S3_BUCKET":     "handwriting-fonts",
+				"FONT_S3_ACCESS_KEY": "font-access",
+				"FONT_S3_SECRET_KEY": "font-secret",
+			}
+			delete(values, key)
+			_, errs := parseFontStorage(env(values))
+			if len(errs) == 0 || !strings.Contains(errs[0].Error(), key) {
+				t.Fatalf("expected %s error, got %v", key, errs)
+			}
+		})
 	}
 }

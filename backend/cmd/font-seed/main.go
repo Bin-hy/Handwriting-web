@@ -22,6 +22,8 @@ import (
 	"handwriting/web/backend/internal/license/domain"
 	"handwriting/web/backend/internal/license/fontcat"
 	"handwriting/web/backend/internal/license/store"
+	"handwriting/web/backend/internal/platform/config"
+	platforms3 "handwriting/web/backend/internal/platform/s3"
 )
 
 type manifest struct {
@@ -45,7 +47,7 @@ type manifestFont struct {
 }
 
 func main() {
-	dryRun := flag.Bool("dry-run", false, "print planned rows without touching MySQL or COS")
+	dryRun := flag.Bool("dry-run", false, "print planned rows without touching MySQL or object storage")
 	skipCheck := flag.Bool("skip-object-check", false, "skip HEAD verification of existing font objects")
 	flag.Parse()
 
@@ -79,12 +81,21 @@ func main() {
 		fatal("ping db: %v", err)
 	}
 
-	cosStore, err := fontcat.NewCOSStore(
-		os.Getenv("COS_REGION"), os.Getenv("COS_BUCKET"),
-		os.Getenv("COS_SECRET_ID"), os.Getenv("COS_SECRET_KEY"), 15*time.Minute,
-	)
+	fontStorage, err := config.LoadFontStorage()
 	if err != nil {
-		fatal("init cos: %v", err)
+		fatal("load font storage config: %v", err)
+	}
+	fontStore, err := fontcat.NewS3Store(platforms3.Options{
+		Endpoint:       fontStorage.S3.Endpoint,
+		Region:         fontStorage.S3.Region,
+		Bucket:         fontStorage.S3.Bucket,
+		AccessKey:      fontStorage.S3.AccessKey,
+		SecretKey:      fontStorage.S3.SecretKey,
+		UseSSL:         fontStorage.S3.UseSSL,
+		ForcePathStyle: fontStorage.S3.ForcePathStyle,
+	}, fontStorage.PresignTTL)
+	if err != nil {
+		fatal("init font storage: %v", err)
 	}
 
 	st := store.New(db)
@@ -102,7 +113,7 @@ func main() {
 		}
 
 		if source == "managed" && !*skipCheck {
-			size, err := cosStore.Head(ctx, fileKey)
+			size, err := fontStore.Head(ctx, fileKey)
 			if err != nil {
 				fatal("font %s object %s: %v (upload fonts first)", f.ID, fileKey, err)
 			}
@@ -138,7 +149,7 @@ func main() {
 			}
 			sum := sha256.Sum256(previewData)
 			asset.PreviewSHA256 = hex.EncodeToString(sum[:])
-			if err := cosStore.Put(ctx, previewKey, bytes.NewReader(previewData), int64(len(previewData)), "image/png"); err != nil {
+			if err := fontStore.Put(ctx, previewKey, bytes.NewReader(previewData), int64(len(previewData)), "image/png"); err != nil {
 				fatal("upload preview %s: %v", f.ID, err)
 			}
 		}

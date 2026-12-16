@@ -17,6 +17,21 @@ const (
 	RoleHandwriting Role = "handwriting"
 )
 
+type S3Config struct {
+	Endpoint       string
+	Region         string
+	Bucket         string
+	AccessKey      string
+	SecretKey      string
+	UseSSL         bool
+	ForcePathStyle bool
+}
+
+type FontStorage struct {
+	S3         S3Config
+	PresignTTL time.Duration
+}
+
 type Config struct {
 	Role Role
 
@@ -27,17 +42,9 @@ type Config struct {
 	RedisPassword string
 	RedisDB       int
 
-	S3Endpoint  string
-	S3Bucket    string
-	S3AccessKey string
-	S3SecretKey string
-	S3UseSSL    bool
-
-	COSRegion        string
-	COSBucket        string
-	COSSecretID      string
-	COSSecretKey     string
-	COSPresignTTLSec int
+	FontS3            S3Config
+	FontPresignTTLSec int
+	S3                S3Config
 
 	LicenseGRPCListenAddr string
 	LicenseGRPCAddr       string
@@ -91,7 +98,6 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 	cfg := &Config{
 		Role:                      role,
 		RedisDB:                   0,
-		S3UseSSL:                  false,
 		LicenseGRPCListenAddr:     ":9090",
 		AllowedOrigin:             "http://localhost:5173",
 		HandwritingAllowedOrigins: []string{"http://localhost:5173"},
@@ -196,11 +202,12 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		optionalHours("ADMIN_SESSION_TTL_HOURS", 8*time.Hour, &cfg.AdminSessionTTL)
 		optional("ADMIN_BOOTSTRAP_USERNAME", "", &cfg.AdminBootstrapUsername)
 		optional("ADMIN_BOOTSTRAP_PASSWORD", "", &cfg.AdminBootstrapPassword)
-		required("COS_REGION", &cfg.COSRegion)
-		required("COS_BUCKET", &cfg.COSBucket)
-		required("COS_SECRET_ID", &cfg.COSSecretID)
-		required("COS_SECRET_KEY", &cfg.COSSecretKey)
-		optionalInt("COS_PRESIGN_TTL_SECONDS", 900, &cfg.COSPresignTTLSec)
+		fontS3, s3Errs := parseS3(lookup, "FONT_S3_", true, true)
+		cfg.FontS3 = fontS3
+		errs = append(errs, s3Errs...)
+		ttl, ttlErrs := parseFontPresignTTL(lookup)
+		cfg.FontPresignTTLSec = ttl
+		errs = append(errs, ttlErrs...)
 		optional("PUBLIC_API_BASE", "", &cfg.PublicAPIBase)
 		optional("FONT_CDN_BASE", "", &cfg.FontCDNBase)
 	case RoleHandwriting:
@@ -218,11 +225,9 @@ func loadFrom(role Role, lookup lookupFunc) (*Config, error) {
 		optionalInt("IMPORT_MAX_PAGES", 100, &cfg.ImportMaxPages)
 		optionalHours("IMPORT_PAGE_TTL_HOURS", 24*time.Hour, &cfg.ImportPageTTL)
 		optionalInt("IMPORT_RATE_LIMIT_PER_HOUR", 60, &cfg.ImportRateLimitPerHour)
-		required("S3_ENDPOINT", &cfg.S3Endpoint)
-		required("S3_BUCKET", &cfg.S3Bucket)
-		required("S3_ACCESS_KEY", &cfg.S3AccessKey)
-		required("S3_SECRET_KEY", &cfg.S3SecretKey)
-		optionalBool("S3_USE_SSL", false, &cfg.S3UseSSL)
+		s3cfg, s3Errs := parseS3(lookup, "S3_", true, false)
+		cfg.S3 = s3cfg
+		errs = append(errs, s3Errs...)
 	default:
 		errs = append(errs, fmt.Errorf("unknown role %q", role))
 	}
@@ -269,6 +274,76 @@ func splitCSV(raw string) []string {
 	return out
 }
 
+func parseS3(lookup lookupFunc, prefix string, required bool, defaultUseSSL bool) (S3Config, []error) {
+	cfg := S3Config{Region: "us-east-1"}
+	var errs []error
+	readString := func(name string, dst *string, must bool, def string) {
+		v, ok := lookup(name)
+		v = strings.TrimSpace(v)
+		if ok && v != "" {
+			*dst = v
+			return
+		}
+		if must {
+			errs = append(errs, fmt.Errorf("%s is required", name))
+			return
+		}
+		*dst = def
+	}
+	readBool := func(name string, dst *bool, def bool) {
+		v, ok := lookup(name)
+		if !ok || strings.TrimSpace(v) == "" {
+			*dst = def
+			return
+		}
+		b, err := strconv.ParseBool(strings.TrimSpace(v))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s must be a boolean: %w", name, err))
+			return
+		}
+		*dst = b
+	}
+	readString(prefix+"ENDPOINT", &cfg.Endpoint, required, "")
+	readString(prefix+"BUCKET", &cfg.Bucket, required, "")
+	readString(prefix+"ACCESS_KEY", &cfg.AccessKey, required, "")
+	readString(prefix+"SECRET_KEY", &cfg.SecretKey, required, "")
+	readString(prefix+"REGION", &cfg.Region, false, "us-east-1")
+	readBool(prefix+"USE_SSL", &cfg.UseSSL, defaultUseSSL)
+	readBool(prefix+"FORCE_PATH_STYLE", &cfg.ForcePathStyle, false)
+	return cfg, errs
+}
+
+func parseFontPresignTTL(lookup lookupFunc) (int, []error) {
+	v, ok := lookup("FONT_S3_PRESIGN_TTL_SECONDS")
+	if !ok || strings.TrimSpace(v) == "" {
+		return 900, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return 900, []error{fmt.Errorf("FONT_S3_PRESIGN_TTL_SECONDS must be an integer: %w", err)}
+	}
+	if n < 1 || n > 900 {
+		return 900, []error{fmt.Errorf("FONT_S3_PRESIGN_TTL_SECONDS must be between 1 and 900, got %d", n)}
+	}
+	return n, nil
+}
+
+func parseFontStorage(lookup lookupFunc) (FontStorage, []error) {
+	cfg, errs := parseS3(lookup, "FONT_S3_", true, true)
+	ttl, ttlErrs := parseFontPresignTTL(lookup)
+	errs = append(errs, ttlErrs...)
+	return FontStorage{S3: cfg, PresignTTL: time.Duration(ttl) * time.Second}, errs
+}
+
+// LoadFontStorage reads only the font object storage settings.
+func LoadFontStorage() (FontStorage, error) {
+	fs, errs := parseFontStorage(os.LookupEnv)
+	if err := errors.Join(errs...); err != nil {
+		return FontStorage{}, fmt.Errorf("invalid font storage config: %w", err)
+	}
+	return fs, nil
+}
+
 // DefaultForTest returns a fully populated configuration for unit tests.
 func DefaultForTest() *Config {
 	return &Config{
@@ -276,15 +351,25 @@ func DefaultForTest() *Config {
 		LicenseDBDSN:              "user:pass@tcp(127.0.0.1:3306)/license?parseTime=true",
 		HandwritingDBDSN:          "user:pass@tcp(127.0.0.1:3306)/handwriting?parseTime=true",
 		RedisAddr:                 "127.0.0.1:6379",
-		S3Endpoint:                "127.0.0.1:9000",
-		S3Bucket:                  "handwriting-private",
-		S3AccessKey:               "minio",
-		S3SecretKey:               "minio-secret",
-		COSRegion:                 "ap-guangzhou",
-		COSBucket:                 "handwriting-fonts-1250000000",
-		COSSecretID:               "test-cos-id",
-		COSSecretKey:              "test-cos-key",
-		COSPresignTTLSec:          900,
+		FontS3: S3Config{
+			Endpoint:       "127.0.0.1:9000",
+			Region:         "us-east-1",
+			Bucket:         "handwriting-fonts",
+			AccessKey:      "minio",
+			SecretKey:      "minio-secret",
+			UseSSL:         false,
+			ForcePathStyle: true,
+		},
+		FontPresignTTLSec: 900,
+		S3: S3Config{
+			Endpoint:       "127.0.0.1:9000",
+			Region:         "us-east-1",
+			Bucket:         "handwriting-private",
+			AccessKey:      "minio",
+			SecretKey:      "minio-secret",
+			UseSSL:         false,
+			ForcePathStyle: false,
+		},
 		LicenseGRPCListenAddr:     ":9090",
 		LicenseGRPCAddr:           "127.0.0.1:9090",
 		LicenseClientID:           "client-1",
