@@ -332,4 +332,19 @@ const boldPressed = computed(() => {
     width: 140px !important;
   }
 }
+
+@media (max-width: 720px) {
+  .hw-toolbar {
+    width: 100%;
+  }
+
+  .hw-font {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .hw-font :deep(.n-select) {
+    width: 100% !important;
+  }
+}
 </style>

@@ -94,6 +94,7 @@ const {
 } = session;
 
 const initializing = ref(true);
+const listOpen = ref(false);
 const busy = computed(() => initializing.value || loadingDocument.value || importing.value);
 const docName = computed(() => activeDocument.value?.name ?? "未命名文档.docx");
 
@@ -208,18 +209,26 @@ function onPageFileChange(event: Event): void {
   const file = input.files?.[0];
   input.value = "";
   if (!file) return;
+  closeList();
   void session.importDocxFile(file);
 }
 
+function closeList(): void {
+  listOpen.value = false;
+}
+
 function handleCreate(): void {
+  listOpen.value = false;
   void session.newBlankDocument();
 }
 
 function handleImport(file: File): void {
+  listOpen.value = false;
   void session.importDocxFile(file);
 }
 
 function handleSelect(id: string): void {
+  listOpen.value = false;
   void session.openDocument(id);
 }
 
@@ -253,6 +262,10 @@ function dismissError(): void {
   storageError.value = null;
 }
 
+function onWindowKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape" && listOpen.value) closeList();
+}
+
 function onVisibilityChange(): void {
   if (document.hidden) void session.flushSave();
 }
@@ -278,6 +291,7 @@ onMounted(async () => {
   document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pagehide", onPageHide);
   window.addEventListener("beforeunload", onBeforeUnload);
+  window.addEventListener("keydown", onWindowKeydown);
   try {
     await session.init();
   } finally {
@@ -289,6 +303,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", onVisibilityChange);
   window.removeEventListener("pagehide", onPageHide);
   window.removeEventListener("beforeunload", onBeforeUnload);
+  window.removeEventListener("keydown", onWindowKeydown);
   session.dispose();
   unmountDiscreteApi();
 });
@@ -301,7 +316,9 @@ onBeforeUnmount(() => {
         <div class="word-editor-page" :class="prefersDark ? 'is-dark' : 'is-light'">
           <header class="we-header">
             <div class="we-header-left">
-              <NButton size="small" quaternary @click="goBack">← 返回手写</NButton>
+              <NButton size="small" quaternary aria-label="返回手写" @click="goBack">
+                <span class="we-back-arrow">←</span><span class="we-back-label"> 返回手写</span>
+              </NButton>
               <strong class="we-title" :title="docName">{{ docName }}</strong>
             </div>
             <HandwritingToolbar
@@ -317,6 +334,16 @@ onBeforeUnmount(() => {
               @invalid-size="onInvalidSize"
             />
             <div class="we-header-right">
+              <NButton
+                class="we-docs-toggle"
+                size="small"
+                secondary
+                :aria-expanded="listOpen"
+                aria-label="打开本地文档库"
+                @click="listOpen = !listOpen"
+              >
+                文档
+              </NButton>
               <span
                 v-if="saveStatusText"
                 class="we-save-status"
@@ -342,9 +369,16 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="we-body">
+            <div
+              v-if="listOpen"
+              class="we-list-backdrop"
+              aria-hidden="true"
+              @click="closeList"
+            ></div>
             <DocumentList
               :documents="documents"
               :active-id="activeId"
+              :open="listOpen"
               :disabled="busy"
               :importing="importing"
               @select="handleSelect"
@@ -412,6 +446,7 @@ onBeforeUnmount(() => {
   --we-accent: #2e7d74;
   --we-danger: #e5484d;
 
+  position: relative;
   height: 100%;
   min-height: 0;
   display: flex;
@@ -453,11 +488,17 @@ onBeforeUnmount(() => {
 }
 
 .we-title {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+}
+
+.we-docs-toggle {
+  display: none;
 }
 
 .we-toolbar {
@@ -516,9 +557,14 @@ onBeforeUnmount(() => {
 }
 
 .we-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
+}
+
+.we-list-backdrop {
+  display: none;
 }
 
 .we-main {
@@ -526,6 +572,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   position: relative;
+  isolation: isolate;
   display: flex;
   background: var(--we-bg);
 }
@@ -576,6 +623,8 @@ onBeforeUnmount(() => {
 
 .we-empty-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
   margin-top: 6px;
 }
@@ -587,6 +636,71 @@ onBeforeUnmount(() => {
 @media (max-width: 1080px) {
   .we-title {
     max-width: 160px;
+  }
+}
+
+@media (max-width: 860px) {
+  .we-docs-toggle {
+    display: inline-flex;
+  }
+
+  .we-list-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: rgba(15, 23, 20, 0.32);
+  }
+}
+
+@media (max-width: 720px) {
+  .we-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "left right"
+      "toolbar toolbar";
+    gap: 6px 8px;
+    padding: 6px 10px;
+  }
+
+  .we-header-left {
+    grid-area: left;
+    min-width: 0;
+  }
+
+  .we-toolbar {
+    grid-area: toolbar;
+    width: 100%;
+  }
+
+  .we-header-right {
+    grid-area: right;
+    margin-left: 0;
+    gap: 6px;
+  }
+
+  .we-title {
+    max-width: 160px;
+  }
+}
+
+@media (max-width: 480px) {
+  .we-header {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .we-back-label {
+    display: none;
+  }
+
+  .we-header-right {
+    gap: 5px;
+  }
+
+  .we-save-status {
+    font-size: 11px;
   }
 }
 </style>

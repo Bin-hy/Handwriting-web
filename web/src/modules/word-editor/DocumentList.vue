@@ -7,10 +7,11 @@ const props = withDefaults(
   defineProps<{
     documents: WordDocumentMeta[];
     activeId: string | null;
+    open?: boolean;
     disabled?: boolean;
     importing?: boolean;
   }>(),
-  { disabled: false, importing: false },
+  { open: false, disabled: false, importing: false },
 );
 
 const emit = defineEmits<{
@@ -68,7 +69,7 @@ function cancelRename(): void {
 </script>
 
 <template>
-  <aside class="document-list" aria-label="本地文档库">
+  <aside class="document-list" :class="{ 'is-open': props.open }" aria-label="本地文档库">
     <div class="document-list-actions">
       <NButton
         size="small"
@@ -121,7 +122,7 @@ function cancelRename(): void {
             autofocus
             @click.stop
             @keydown.enter.prevent="commitRename(doc)"
-            @keydown.esc.prevent="cancelRename"
+            @keydown.esc.stop.prevent="cancelRename"
             @blur="commitRename(doc)"
           />
           <template v-else>
@@ -265,5 +266,36 @@ function cancelRename(): void {
 .document-item.is-active .document-item-actions,
 .document-item:focus-within .document-item-actions {
   display: flex;
+}
+
+@media (max-width: 860px) {
+  .document-list {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    flex: none;
+    width: min(280px, 86vw);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s ease;
+    box-shadow: 8px 0 24px rgba(15, 23, 20, 0.18);
+  }
+
+  .document-list.is-open {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  .document-item-actions {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .document-list {
+    transition: none;
+  }
 }
 </style>
