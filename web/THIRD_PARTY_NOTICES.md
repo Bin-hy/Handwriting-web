@@ -19,3 +19,9 @@
   `emojiFonts()`，不向第三方字体 CDN 发起请求。
 - 许可原文与随包第三方声明见 `web/public/licenses/docx-editor/` 各子目录（`LICENSE`、
   `THIRD_PARTY_NOTICES.md`、`licenses/`）。
+
+## 品牌标识字体
+
+- 网站 Logo（`web/public/logo*.svg` 及 favicon）中的「手」「写」字形取自「演示秋鸿楷」
+  （演示字体，免费商用），已转为矢量轮廓嵌入 SVG，不随站点分发字体文件；英文副标
+  `HANDWRITING SIMULATOR` 取自系统字体 Avenir Next，同样仅以轮廓形式出现。

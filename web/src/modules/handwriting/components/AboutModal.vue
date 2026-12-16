@@ -41,7 +41,7 @@ import {
     <div class="about-container">
       <!-- 头部：应用信息与版本 -->
       <div class="about-header">
-        <div class="about-logo">✍️</div>
+        <img class="about-logo" src="/logo-mark.svg" width="52" height="52" alt="手写模拟器 Logo" />
         <div class="about-meta">
           <div class="about-title">
             <span>手写模拟器</span>
@@ -176,16 +176,12 @@ import {
 }
 
 .about-logo {
-  font-size: 38px;
   width: 52px;
   height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent-soft, #e3efed);
+  display: block;
   border-radius: 12px;
-  border: 1px solid var(--border, #d8e2df);
   flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(31, 93, 86, 0.22));
 }
 
 .about-meta {

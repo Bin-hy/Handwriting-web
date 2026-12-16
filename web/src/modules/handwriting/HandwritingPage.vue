@@ -214,6 +214,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
             <ParamsPanel />
           </div>
           <footer class="status-bar">
+            <span class="status-brand" title="手写模拟器">
+              <img class="status-brand-mark" src="/logo-mark.svg" alt="" width="15" height="15" />
+              <span class="status-brand-name">手写模拟器</span>
+            </span>
+            <span class="status-brand-sep">·</span>
             <span class="status-text">{{ store.status }}</span>
             <div class="status-actions">
               <NPopselect

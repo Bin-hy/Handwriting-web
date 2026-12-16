@@ -413,6 +413,40 @@ html.dark .params-scroll::-webkit-scrollbar-thumb:hover {
   text-overflow: ellipsis;
 }
 
+/* 状态栏品牌区：Logo 图标 + 站名（与 favicon / logo 保持一致） */
+.status-bar .status-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  color: var(--text-main);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.status-bar .status-brand-mark {
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 3.5px;
+}
+
+.status-bar .status-brand-sep {
+  flex-shrink: 0;
+  padding: 0 6px;
+  color: var(--text-sub);
+  opacity: 0.5;
+  font-size: 11px;
+}
+
+@media (max-width: 620px) {
+  .status-bar .status-brand-name,
+  .status-bar .status-brand-sep {
+    display: none;
+  }
+}
+
 /* 状态栏三态主题按钮：贴合 26px 状态栏高度的紧凑外观 */
 .status-bar .status-theme-btn {
   height: 20px;
