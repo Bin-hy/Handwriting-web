@@ -52,11 +52,12 @@ export async function buildLocalExport(
   }
 
   const entries: { name: string; data: Uint8Array }[] = [];
-  for (let page = 1; page <= pages; page += 1) {
-    onProgress(`渲染第 ${page}/${pages} 页…`);
+  for (let page = 0; page < pages; page += 1) {
+    const pageNumber = page + 1;
+    onProgress(`渲染第 ${pageNumber}/${pages} 页…`);
     const png = await client.renderPage(params, page, seed);
     entries.push({
-      name: `page-${String(page).padStart(3, "0")}.png`,
+      name: `page-${String(pageNumber).padStart(3, "0")}.png`,
       data: new Uint8Array(png),
     });
   }
