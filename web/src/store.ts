@@ -1081,7 +1081,8 @@ export function buildParams(): UiParams {
     miswriteStrikeoutStyleIndex: store.strikeoutStyleIndex,
     text,
     paragraphs: outParas,
-    regions: store.regions.map((r) => ({ ...r })),
+    // 深拷贝嵌套 paragraphs/runs：不能把响应式引用递给 Worker（postMessage 无法克隆 Proxy）
+    regions: JSON.parse(JSON.stringify(store.regions)),
     // 深拷贝 points：不能把响应式引用直接递给 IPC（序列化时会读到 Vue proxy）
     shapes: store.shapes.map((s) => ({
       ...s,
