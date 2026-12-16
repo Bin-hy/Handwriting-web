@@ -11,8 +11,7 @@ import { api, assetUrl, dialogs, resumePendingExport } from "@api";
 import { JobsError } from "./platform/web/jobs";
 import { clearLicenseKey, getLicenseKey, licenseErrorText, setLicenseKey } from "./platform/web/license";
 import { loadManifest } from "./platform/web/assets";
-import { getLocalFontEntry } from "./platform/web/localFonts";
-import { matchFontItem } from "./platform/web/fontMatch";
+import { getLocalFontEntry, matchFontItem } from "../fonts";
 import { bindMixedPrintFonts } from "./platform/web/printFonts";
 import type {
   LayoutSolution,
@@ -553,7 +552,6 @@ export const store = reactive({
   // ---- 关于与版本更新 ----
   aboutModalOpen: false,
   helpModalOpen: false,
-  wordEditorOpen: false,
   helpTab: "quickstart",
   updateModalOpen: false,
   updateInfo: null as UpdateInfo | null,
@@ -3319,14 +3317,6 @@ export function openHelpModal(tab = "quickstart"): void {
 
 export function closeHelpModal(): void {
   store.helpModalOpen = false;
-}
-
-export function openWordEditor(): void {
-  store.wordEditorOpen = true;
-}
-
-export function closeWordEditor(): void {
-  store.wordEditorOpen = false;
 }
 
 export function openUpdateModal(info?: UpdateInfo): void {

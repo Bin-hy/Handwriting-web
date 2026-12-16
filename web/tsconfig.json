@@ -7,7 +7,7 @@
     "baseUrl": ".",
     "paths": {
       "@api": [
-        "src/api.web.ts"
+        "src/modules/handwriting/api.web.ts"
       ]
     },
     "lib": [

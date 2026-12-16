@@ -9,13 +9,14 @@ import { packagedFonts } from "@docx-editor.dev/fonts";
 import { cjkFonts } from "@docx-editor.dev/fonts-cjk/browser";
 import { useFonts } from "@docx-editor.dev/vue";
 import type { FontAsset } from "../../generated";
-import { fontBytes, loadManifest } from "../../platform/web/assets";
 import {
+  listAssetFonts,
+  loadAssetFontBytes,
   listSessionFonts,
   normalizeFontFamily,
   subscribeSessionFonts,
   type SessionFont,
-} from "../../platform/web/localFonts";
+} from "../fonts";
 
 export interface EditorFontOption {
   family: string;
@@ -77,10 +78,10 @@ export function useEditorHandwritingFonts(
 
   void (async () => {
     try {
-      const manifest = await loadManifest();
+      const manifestFonts = await listAssetFonts();
       if (disposed) return;
       const records: AssetFontRecord[] = [];
-      for (const font of manifest.fonts) {
+      for (const font of manifestFonts) {
         const family = normalizeFontFamily(font.family?.trim() || font.id);
         records.push({ font, family, label: font.name || family });
       }
@@ -107,7 +108,7 @@ export function useEditorHandwritingFonts(
         label,
         group: "asset",
         generation: gen,
-        load: () => fontBytes(font),
+        load: () => loadAssetFontBytes(font),
       });
     }
     for (const font of sessionFonts.value) {

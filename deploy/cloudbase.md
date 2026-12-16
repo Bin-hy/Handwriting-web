@@ -60,8 +60,9 @@ tcb hosting deploy admin-web/dist -e <env-id>
 
 - 优先使用 CloudBase 的“重写规则”：`/*` → `/index.html`。
 - 若只有“错误文档”配置，把 404 文档设为 `index.html`；页面能打开，但 HTTP 状态仍是 404。
+- 本仓库 Web 客户端（`web/`）同样使用 history 路由（`/` 与 `/word-editor`），构建产物已包含 `web/public/_redirects`（`/* /index.html 200`）；CloudBase 不读取 `_redirects`，部署到 CloudBase 时仍须按上面的重写规则/错误文档配置回退。
 
-刷新 `/keys`、`/orders` 等页面应正常，不应出现 404 空白。
+刷新 `/keys`、`/orders`、`/word-editor` 等页面应正常，不应出现 404 空白。
 
 ## 6. 缓存策略
 

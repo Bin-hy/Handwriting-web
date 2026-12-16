@@ -17,7 +17,8 @@
     "@docx-editor.dev/vue": "2.45.1",
     "@vueuse/core": "^14",
     "naive-ui": "^2.43",
-    "vue": "^3.5"
+    "vue": "^3.5",
+    "vue-router": "^4.6.5"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6",

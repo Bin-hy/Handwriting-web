@@ -34,7 +34,7 @@ export default defineConfig({
   clearScreen: false,
   resolve: {
     alias: {
-      "@api": fileURLToPath(new URL("./src/api.web.ts", import.meta.url)),
+      "@api": fileURLToPath(new URL("./src/modules/handwriting/api.web.ts", import.meta.url)),
     },
   },
   optimizeDeps: {

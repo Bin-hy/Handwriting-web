@@ -16,7 +16,7 @@ import {
   listSessionFonts,
   subscribeSessionFonts,
   type SessionFont,
-} from "../platform/web/localFonts";
+} from "../../fonts";
 
 const props = withDefaults(
   defineProps<{

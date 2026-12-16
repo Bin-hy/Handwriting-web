@@ -1,4 +1,4 @@
-import type { AssetManifest } from "../generated";
+import type { AssetManifest } from "../../../generated";
 import type { DocxImportOutput, UiParams, UiRegion } from "../types";
 
 export interface RenderWarning {

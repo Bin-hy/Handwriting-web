@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 import { NButton, NCard, NInput, NModal, NSpin, NTag, useMessage } from "naive-ui";
 import { dialogs } from "@api";
 import { loadManifest } from "../platform/web/assets";
-import type { AssetManifest, BackgroundAsset, FontAsset, PresetAsset } from "../generated";
+import type { AssetManifest, BackgroundAsset, FontAsset, PresetAsset } from "../../../generated";
 
 const props = withDefaults(
   defineProps<{

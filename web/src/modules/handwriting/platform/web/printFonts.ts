@@ -6,7 +6,7 @@ import {
   readLocalFontBytes,
   registerLocalFont,
   type LocalFontDescriptor,
-} from "./localFonts";
+} from "../../../fonts";
 
 export const BUILTIN_PRINT_FONT_URI = "asset://font/noto-serif-sc";
 

@@ -5,6 +5,7 @@
 //! 字体缺失时在卡片内给出兜底按钮，而不是让用户去状态栏找报错。
 
 import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import { NButton } from "naive-ui";
 import {
   chooseBackground,
@@ -15,9 +16,14 @@ import {
   importDocument,
   loadSample,
   openTextEditor,
-  openWordEditor,
   store,
 } from "../store";
+
+const router = useRouter();
+
+function goWordEditor(): void {
+  void router.push("/word-editor");
+}
 
 const busy = ref<"" | "docx" | "document" | "sample" | "font" | "paper">("");
 const hasFont = computed(() => !!store.fontPath.trim());
@@ -93,7 +99,7 @@ async function pickPaper(): Promise<void> {
       >
         导入 Word 正文
       </NButton>
-      <NButton size="large" @click="openWordEditor()">
+      <NButton size="large" @click="goWordEditor">
         Word 编辑器
       </NButton>
       <NButton

@@ -309,13 +309,13 @@ const boldPressed = computed(() => {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--primary-color, #18a058);
+  background: var(--we-accent, #18a058);
 }
 
 .hw-hint,
 .hw-status {
   font-size: 11.5px;
-  color: var(--text-sub, #667085);
+  color: var(--we-text-sub, #667085);
   white-space: nowrap;
 }
 

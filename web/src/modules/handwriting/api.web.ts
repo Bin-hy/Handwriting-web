@@ -13,7 +13,7 @@ import type {
   UiParams,
   UpdateInfo,
 } from "./types";
-import type { AssetManifest } from "./generated";
+import type { AssetManifest } from "../../generated";
 import {
   backgroundBytes,
   fetchAssetBytes,
@@ -26,7 +26,7 @@ import {
   addSessionFontFromFile,
   getLocalFontEntry,
   normalizeFontFamily,
-} from "./platform/web/localFonts";
+} from "../fonts";
 import { RenderClient } from "./platform/web/renderClient";
 import {
   JobsError,

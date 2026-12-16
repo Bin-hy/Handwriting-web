@@ -1,4 +1,4 @@
-import type { AssetManifest, BackgroundAsset, FontAsset } from "../../generated";
+import type { AssetManifest, BackgroundAsset, FontAsset } from "../../../../generated";
 
 const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
 const MANIFEST_URL = `${API_BASE}/api/assets/manifest`;

@@ -3,7 +3,7 @@ import { computed, ref, onMounted } from "vue";
 import { NButton, NTag } from "naive-ui";
 import { loadManifest } from "../platform/web/assets";
 import { selectPreset, store } from "../store";
-import type { AssetManifest } from "../generated";
+import type { AssetManifest } from "../../../generated";
 import AssetGalleryModal from "./AssetGalleryModal.vue";
 
 const manifest = ref<AssetManifest | null>(null);

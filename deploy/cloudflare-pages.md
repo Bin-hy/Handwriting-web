@@ -17,7 +17,7 @@
 
 - 输出目录相对「根目录」，根目录填 `web` 时输出填 `dist`；若根目录留空，则构建命令前加 `cd web &&`，输出填 `web/dist`。
 - `VITE_API_BASE` 必须设置，否则生产包会请求同源 `/api`。
-- 仓库无前端路由（无 vue-router），不需要 SPA 回退规则。
+- 前端使用 vue-router history 路由（`/` 手写主站、`/word-editor` Word 编辑器）；`web/public/_redirects` 会把未知路径回退到 `/index.html`（状态码 200），保证 `/word-editor` 可直接访问与刷新。若删除该文件，需在 Pages 项目配置等效的 SPA 回退。
 
 ## 2. 缓存头
 
