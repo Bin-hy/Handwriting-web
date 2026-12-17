@@ -1,5 +1,7 @@
 # Web 文档导入与导出 Spec
 
+> **状态更新（2026-12-17）**：本规格的「导入（PDF / Word 打印底图）」部分（F1–F6 及相关的导入进度/临时页图/服务端栅格化/限流与 LibreOffice 约束）**已被 `docs/specs/web-pdf-fill-editor/spec.md` 取代并废弃**——Web 端改为浏览器本地「PDF 填空（PDF Edit）」编辑器（EmbedPDF + 本地 wasm，文档不上传），服务端 `/api/v1/imports`、`importjob`、render-worker 导入分支与 `import-rasterizer` 镜像均已删除。原导入实现仅保留于 Rust core 供桌面端/CLI/MCP 使用。以下**导出（PDF / PNG ZIP）**部分仍然有效。
+
 ## 背景
 
 `hw-app.gataccay.com` 目前是 WASM 预览版：预览、标定、docx 文本解析可用，但「导出 PDF/图片」与「导入 PDF/Word 打印底图」分别调用 `api.web.ts` 中的占位桩，抛出 T6/T5 错误。
@@ -7,19 +9,20 @@
 现状盘点：
 
 - **导出**：后端链路完整（`POST /api/v1/exports` → export_jobs 表 → Redis Stream → render-worker 出 PDF → S3 签名下载 → license key 配额扣减），但只支持 PDF，Web 前端从未接入。
-- **导入**：Rust core 已有完整能力（PDF/DOCX → 200DPI 页图 + 高亮检测/区域提取），桌面端、CLI、MCP 在用；但 Go 后端没有导入接口，render-worker 没有导入分支，镜像里没有 LibreOffice。
-- 浏览器无法本地完成导入：LibreOffice 不能跑在浏览器，pdfium WASM 已验证受阻。
+- **导入（历史）**：原方案由服务端 LibreOffice/pdfium 完成导入；现已废弃，改为浏览器本地 PDF 填空编辑器（见 `docs/specs/web-pdf-fill-editor/spec.md`）。Rust core 的文档导入能力继续供桌面端、CLI、MCP 使用。
 
 ## 目标
 
-- 用户在 Web 端导入 PDF/DOCX，得到多页打印底图，可选自动识别手写区域；随后正常预览。
+- ~~用户在 Web 端导入 PDF/DOCX，得到多页打印底图，可选自动识别手写区域；随后正常预览。~~（已由 `docs/specs/web-pdf-fill-editor/spec.md` 的本地 PDF 填空编辑器取代）
 - 用户在 Web 端导出**与最后一次预览一致**的 PDF 或 PNG ZIP。
-- 导出复用现有 license key + 配额体系；导入免 key、靠频控与大小/页数上限防滥用。
+- 导出复用现有 license key + 配额体系；导入接口与限流已随服务端导入链路移除。
 - 桌面端、CLI、MCP 现有行为不变。
 
 ## 功能需求
 
-### 导入（PDF / Word 打印底图）
+### 导入（PDF / Word 打印底图）——已废弃，由浏览器本地 PDF 填空编辑器取代
+
+> 以下 F1–F6 为历史设计记录，不再作为 Web 端实现/验收范围；新流程见 `docs/specs/web-pdf-fill-editor/spec.md`。
 
 - **F1 文件导入**：用户可选择 PDF 或 DOCX（≤30MB）作为文档底图；系统在服务端栅格化为 200DPI 逐页图片，按原页序组成背景页序列，导入后预览可逐页翻看。
 - **F2 两种导入模式**：①保留原版——不擦除高亮、不提取区域，完整保留原文档外观；②智能识别——检测高亮/表格/标签区域，擦除标记色，输出手写区域并按角色编号映射（角色从 2 起），支持按高亮颜色归类。

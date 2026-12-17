@@ -41,7 +41,7 @@
 - [ ] 场景 2（私有资产全流程）：以 S3 兼容存储启动 `handwriting-api` → 发起导出/导入请求获得预签名上传 URL，URL 主机指向配置 endpoint → 客户端 PUT 上传成功 → 预签名 GET 下载内容一致 → 完成/回收流程调用删除后对象消失。
 - [ ] 场景 3（配置失败与边界）：仅设置旧 `COS_*` 不设置 `FONT_S3_*` 时 `license-service` 启动失败且指出缺失变量；`S3_ENDPOINT` 缺失时 `handwriting-api` 启动失败并指出变量；设置非法 `FONT_S3_PRESIGN_TTL_SECONDS` 被拒绝；对不存在的对象执行 HEAD/复制返回可辨识的「对象不存在」错误。
 - [ ] 场景 4（真实 R2 部署验收，人工）：在 Cloudflare R2 创建字体私有桶与私有资产桶及对应令牌，配置字体桶 CORS（管理端 Origin、`PUT/GET/HEAD`、`Content-Type`、暴露 `ETag`），按文档迁移存量对象后配置 `FONT_S3_*`/`S3_*` 启动服务 → 浏览器管理端直传字体与预览成功、无 CORS 错误 → 私有资产上传下载成功 → 公共清单字体 URL 按 `FONT_CDN_BASE` 可访问；若故意不配置 CORS，浏览器上传可观察到跨域失败。
-- [ ] 场景 5（范围边界回归）：`render-worker` 与 `import-rasterizer` 源码无变更；未引入迁移命令或 COS 兼容开关；数据库 schema 未改（验证：检查变更文件清单与 diff）。
+- [ ] 场景 5（范围边界回归）：`render-worker` 源码无变更（`import-rasterizer` 后续已随服务端导入链路删除）；未引入迁移命令或 COS 兼容开关；数据库 schema 未改（验证：检查变更文件清单与 diff）。
 
 ## 安全与资源限制
 

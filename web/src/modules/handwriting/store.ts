@@ -25,6 +25,14 @@ import type {
   UiTextRun,
   UpdateInfo,
 } from "./types";
+import type { PdfFillRestoreInput } from "./pdf-fill/types";
+import {
+  buildPdfFillSnapshot,
+  convertRegionsToStore,
+  snapshotMatchesDocPages,
+  type PdfFillApplyPayload,
+  type PdfFillSnapshot,
+} from "./pdf-fill/applyToStore";
 
 /** 当前版本号与开源仓库地址 */
 export const APP_VERSION = "0.6.1";
@@ -504,8 +512,16 @@ export const store = reactive({
 
   docPages: null as string[] | null, // 文档底图逐页 PNG 路径
   docStatus: "",
-  /** 导入任务当前阶段（服务端返回的 converting/rasterizing/extracting） */
-  importStage: "",
+
+  // ---- PDF 填空编辑器（PDF Edit）----
+  /** 全屏编辑器是否打开（懒加载，只在打开时加载 EmbedPDF/PDFium） */
+  pdfFillOpen: false,
+  /** 新打开时选择的本地 PDF 文件（不上传；重开时为 null） */
+  pdfFillFile: null as File | null,
+  /** 重开编辑时的回填会话（新打开时为 null，优先级高于 pdfFillFile） */
+  pdfFillRestore: null as PdfFillRestoreInput | null,
+  /** 上次成功应用时的会话快照（仅当前页面内存；刷新后失效），供「编辑 PDF 框选」回填 */
+  pdfFillSnapshot: null as PdfFillSnapshot | null,
 
   // ---- Web 导出授权 ----
   licenseModalOpen: false,
@@ -977,7 +993,7 @@ export async function loadSample(): Promise<void> {
 
 /** 首次引导的三个入口：写文字 / 填文档 / 看示例。 */
 export async function handleOnboardingTask(task: "text" | "document" | "sample"): Promise<void> {
-  // 只有「示例」需要在这里预确认；「填文档」由 importDocument 自己确认一次，避免连弹两次
+  // 只有「示例」需要在这里预确认；「填 PDF」由 openPdfFillEditor 自己确认一次，避免连弹两次
   if (task === "sample" && hasContent()) {
     const ok = await confirmReplaceContent();
     if (!ok) return;
@@ -1016,7 +1032,7 @@ export async function handleOnboardingTask(task: "text" | "document" | "sample")
   finishOnboarding();
 
   if (task === "document") {
-    await importDocument();
+    await openPdfFillEditor();
     return;
   }
   await loadSample();
@@ -1456,49 +1472,6 @@ export function askDocxHighlightMode(): Promise<"mixed" | "all_handwriting" | "c
   });
 }
 
-/**
- * 询问用户导入文档底图的处理方式：
- * - 'detect': 识别高亮填空（自动检测背景高亮色块并无痕擦除，提取标记文字为手写填空区域）
- * - 'pure': 仅作为纯底图（保留原始所有背景颜色与文字，不擦除底色、不自动生成选框）
- * - 'cancel': 取消导入
- */
-export function askDocumentImportMode(): Promise<"detect" | "pure" | "cancel"> {
-  return new Promise((resolve) => {
-    let resolved = false;
-    appDialog.create({
-      title: "文档底图导入模式",
-      content:
-        "检测到您正在导入文档底图（PDF / Word），请选择导入效果：\n\n" +
-        "• 识别高亮填空：自动检测并擦除背景高亮色块，将标记文字提取为手写填空区域（未标记文字保留为打印底图）。\n\n" +
-        "• 仅作为纯底图：完整保留原文档所有背景色彩与版式，不擦除任何高亮，不自动生成选框（原样作为背景信纸）。",
-      positiveText: "识别高亮填空",
-      negativeText: "仅作为纯底图",
-      closable: true,
-      maskClosable: true,
-      onPositiveClick: () => {
-        resolved = true;
-        resolve("detect");
-      },
-      onNegativeClick: () => {
-        resolved = true;
-        resolve("pure");
-      },
-      onClose: () => {
-        if (!resolved) {
-          resolved = true;
-          resolve("cancel");
-        }
-      },
-      onMaskClick: () => {
-        if (!resolved) {
-          resolved = true;
-          resolve("cancel");
-        }
-      },
-    });
-  });
-}
-
 export async function importDocx(): Promise<void> {
   const p = await dialogs.pickDocx();
   if (!p) return;
@@ -1646,7 +1619,7 @@ async function importDocxFromPath(p: string): Promise<boolean> {
     }
 
     // 保留未被本次导入覆盖的自定义角色：段落 runs 与既有 regions 仍可能引用它们，
-    // 整表替换会让这些引用静默失效（对齐 importDocument 的合并行为）
+    // 整表替换会让这些引用静默失效（对齐 PDF 填空应用的合并行为）
     for (const existing of store.roles) {
       if (existing.id >= 2 && !nextRoles.some((r) => r.id === existing.id)) {
         nextRoles.push({ ...existing });
@@ -1683,105 +1656,143 @@ async function importDocxFromPath(p: string): Promise<boolean> {
   }
 }
 
-export async function importDocument(): Promise<void> {
-  const p = await dialogs.pickDocument();
-  if (!p) return;
+// ---------------------------------------------------------------- PDF 填空编辑器（PDF Edit）
+
+/** 打开 PDF 填空编辑器：先选择本地 PDF（不上传），已有内容时沿用覆盖前确认语义。 */
+export async function openPdfFillEditor(): Promise<void> {
+  const file = await dialogs.pickPdf();
+  if (!file) return;
   await ensureUsableFont();
 
-  // 文档模式不显示主文字：已有正文/底图/区域时先确认，导入成功后收起旧内容
-  const hadText = hasTextContent();
-  const hadDocState =
+  // 文档模式不显示主文字：已有正文/底图/区域/图形时先确认，编辑器应用成功后才替换
+  const hasDocState =
     (store.docPages?.length ?? 0) > 0 || store.regions.length > 0 || store.shapes.length > 0;
-  if (hadText || hadDocState) {
+  if (hasTextContent() || hasDocState) {
     const ok = await confirmReplaceContent();
     if (!ok) return;
   }
 
-  const mode = await askDocumentImportMode();
-  if (mode === "cancel") return;
+  store.pdfFillRestore = null;
+  store.pdfFillFile = file;
+  store.pdfFillOpen = true;
+}
 
-  const extractRegions = mode === "detect";
-  store.status = extractRegions ? "正在智能识别文档高亮并渲染底图…" : "正在渲染原版文档底图…";
-  try {
-    const res = await api.importDocument(p, extractRegions, (stage) => {
-      store.importStage = stage;
-      store.status = importStageText(stage);
-    });
-    if (!res.pages.length) throw new Error("未得到任何页面");
-    // 新文档底图会替换旧底图：旧区域坐标全部失效，先清空再写入本次识别结果
-    store.regions.splice(0);
-    store.editingIndex = -1;
-    store.highlightIndex = -1;
-    store.selectedRegionIndex = -1;
-    // 图形与区域共用同一套背景坐标，换底图后一并清空并退出标注模式
-    store.shapes.splice(0);
-    store.shapeMode = false;
-    store.selectedShapeIndex = -1;
-    store.docPages = res.pages; // 先写 docPages 再切背景，避免 syncDocState 误清
-    store.backgroundPath = res.pages[0];
-    loadBgDimensions(res.pages[0]);
-    if (extractRegions && res.regions.length > 0) {
-      const detectedRoleIds = Array.from(
-        new Set(
-          res.regions
-            .map((r) => r.roleId)
-            .filter((id): id is number => typeof id === "number" && id >= 2),
-        ),
-      ).sort((a, b) => a - b);
-
-      for (const roleId of detectedRoleIds) {
-        const matchingRegion =
-          res.regions.find((r) => r.roleId === roleId && r.highlight) ||
-          res.regions.find((r) => r.roleId === roleId);
-        const highlight = matchingRegion?.highlight ?? null;
-        const hlInfo = getHighlightInfo(highlight);
-        const name = `手写角色 ${roleId - 1}${hlInfo ? ` (${hlInfo.name})` : ""}`;
-        const existingRole = store.roles.find((r) => r.id === roleId);
-        if (existingRole) {
-          if (!existingRole.highlight && highlight) existingRole.highlight = highlight;
-        } else {
-          store.roles.push({
-            id: roleId,
-            name,
-            fontPath: "",
-            printed: false,
-            highlight: highlight ?? null,
-            fill: null,
-          });
-        }
-      }
-      store.roles.sort((a, b) => a.id - b.id);
-
-      store.regions = res.regions;
-      store.selectedRegionIndex = 0;
-      store.docStatus = `已导入 ${res.pages.length} 页，识别 ${res.regions.length} 处手写填空`;
-      store.status = `已导入文档底图（共 ${res.pages.length} 页），并自动识别提取了 ${res.regions.length} 处手写填空区域！`;
-    } else {
-      store.docStatus = `已导入 ${res.pages.length} 页${extractRegions ? "" : "（纯底图模式）"}`;
-      store.status = extractRegions
-        ? `已导入文档底图（共 ${res.pages.length} 页，未检测到高亮填空标记）`
-        : `已导入文档底图（共 ${res.pages.length} 页，已保留原文档全部背景与色彩）`;
-    }
-    const ommlCount = res.ommlCount ?? 0;
-    if (ommlCount > 0) {
-      const note = `，检测到 ${ommlCount} 个公式（将按原样保留为底图）`;
-      store.docStatus += note;
-      store.status += note;
-    }
-    store.importStage = "";
-    // 成功切换后再收起正文：失败时用户的原文字还在
-    if (hadText) setParagraphs([newPara()]);
-    triggerPreview();
-  } catch (e) {
-    store.importStage = "";
-    store.docStatus = "";
-    store.status = `导入文档失败：${errorText(e)}`;
-    appDialog.error({
-      title: "导入文档失败",
-      content: errorText(e),
+/** 会话内重开编辑器（「编辑 PDF 框选」）：回填上次应用的区域与角色；底图变化时提示且不覆盖现有状态。 */
+export function reopenPdfFillEditor(): void {
+  const snap = store.pdfFillSnapshot;
+  if (!snap) {
+    appDialog.warning({
+      title: "无法重开 PDF 填空编辑",
+      content: "当前页面内存中没有上次应用的 PDF 会话（刷新或关闭页面后失效）。请重新选择同一 PDF 打开。",
       positiveText: "知道了",
     });
+    return;
   }
+  if (!snapshotMatchesDocPages(snap, store.docPages, store.backgroundPath)) {
+    appDialog.warning({
+      title: "当前底图不是上次的 PDF",
+      content: "当前底图已变化（可能已切换背景、预设或页序）。为避免覆盖现有内容，请重新选择 PDF 打开。",
+      positiveText: "知道了",
+    });
+    return;
+  }
+  store.pdfFillRestore = {
+    fileName: snap.fileName,
+    fileBytes: snap.fileBytes,
+    pages: snap.pages.map((p) => ({ ...p })),
+    regions: snap.regions.map((r) => ({ ...r })),
+    roles: snap.roles.map((r) => ({ ...r })),
+  };
+  store.pdfFillFile = null;
+  store.pdfFillOpen = true;
+}
+
+/** 关闭编辑器（不修改主站现有内容）。 */
+export function closePdfFillEditor(): void {
+  store.pdfFillOpen = false;
+  store.pdfFillFile = null;
+  store.pdfFillRestore = null;
+}
+
+/**
+ * 应用 PDF 填空结果：先在纯函数里完成换算，再一次性替换主站数据；失败不触碰现有状态。
+ * 写入顺序对齐旧版导入成功分支，下游预览/区域面板/角色/导出全部复用。
+ */
+export function applyPdfFill(payload: PdfFillApplyPayload): boolean {
+  const pagePaths = payload.pagePaths.filter((p) => !!p && p.trim() !== "");
+  if (pagePaths.length === 0) {
+    store.status = "应用 PDF 填空失败：未生成任何页面底图";
+    return false;
+  }
+  // 先做纯函数换算与快照，异常时主站数据保持原样
+  const converted = convertRegionsToStore(payload.regions, payload.dpi);
+  const snapshot = buildPdfFillSnapshot({ ...payload, pagePaths });
+  const hadText = hasTextContent();
+
+  // 新底图会替换旧底图：旧区域坐标全部失效，先清空区域/选中态并退出标注模式
+  store.regions.splice(0);
+  store.regionMode = false;
+  store.editingIndex = -1;
+  store.highlightIndex = -1;
+  store.selectedRegionIndex = -1;
+  store.shapes.splice(0);
+  store.shapeMode = false;
+  store.selectedShapeIndex = -1;
+
+  store.docPages = pagePaths; // 先写 docPages 再切背景，避免 syncDocState 误清
+  store.backgroundPath = pagePaths[0];
+  loadBgDimensions(pagePaths[0]);
+
+  // 合并角色草稿（roleId >= 2）：仅合并被非空区域实际引用的角色，缺失时按 roleId 顺序追加
+  const referencedRoleIds = new Set(
+    converted.regions.map((r) => r.roleId).filter((id): id is number => typeof id === "number" && id >= 2),
+  );
+  for (const draft of payload.roles) {
+    if (!Number.isFinite(draft.roleId) || draft.roleId < 2) continue;
+    if (!referencedRoleIds.has(draft.roleId)) continue;
+    const highlight = draft.highlight ?? null;
+    const hlInfo = getHighlightInfo(highlight);
+    const existingRole = store.roles.find((r) => r.id === draft.roleId);
+    if (existingRole) {
+      if (!existingRole.highlight && highlight) existingRole.highlight = highlight;
+    } else {
+      store.roles.push({
+        id: draft.roleId,
+        name: `手写角色 ${draft.roleId - 1}${hlInfo ? ` (${hlInfo.name})` : ""}`,
+        fontPath: "",
+        printed: false,
+        highlight,
+        fill: null,
+      });
+    }
+  }
+  store.roles.sort((a, b) => a.id - b.id);
+
+  store.regions = converted.regions;
+  store.selectedRegionIndex = converted.regions.length > 0 ? 0 : -1;
+
+  const pages = pagePaths.length;
+  const count = converted.regions.length;
+  if (count > 0) {
+    store.docStatus = `PDF 填空：${pages} 页，${count} 处手写填空`;
+    store.status = `已应用 PDF 填空（共 ${pages} 页，${count} 处手写区域），可继续预览、微调或导出`;
+  } else {
+    store.docStatus = `PDF 填空：${pages} 页（纯底图模式）`;
+    store.status = `已应用 PDF 填空（共 ${pages} 页，纯底图模式），可继续预览、微调或导出`;
+  }
+  if (converted.skippedEmpty > 0) {
+    const note = `（已忽略 ${converted.skippedEmpty} 个空白区域）`;
+    store.docStatus += note;
+    store.status += note;
+  }
+
+  // 保存会话快照（供「编辑 PDF 框选」回填）并收起编辑器
+  store.pdfFillSnapshot = snapshot;
+  closePdfFillEditor();
+  // 成功切换后再收起正文：失败时用户的原文字还在
+  if (hadText) setParagraphs([newPara()]);
+  triggerPreview();
+  return true;
 }
 
 // ---------------------------------------------------------------- 预设
@@ -1952,8 +1963,8 @@ function confirmDiscardDocPages(reason: "preset" | "text" = "preset"): Promise<b
     appDialog.warning({
       title: toText ? "切换到文字模式？" : "切换预设会重置文档底图、文字区域与图形",
       content: toText
-        ? "当前已导入文档底图、创建文字区域或图形标注。继续会清空这些内容，回到纯文字排版；建议先导出。"
-        : "当前已导入文档底图、手动创建文字区域或图形标注。切换预设会清空这些内容，建议先导出或保存当前设置。",
+        ? "当前已应用 PDF 底图、创建文字区域或图形标注。继续会清空这些内容，回到纯文字排版；建议先导出。"
+        : "当前已应用 PDF 底图、手动创建文字区域或图形标注。切换预设会清空这些内容，建议先导出或保存当前设置。",
       positiveText: toText ? "切换并编辑" : "继续切换",
       negativeText: "取消",
       onPositiveClick: () => finish(true),
@@ -2218,23 +2229,6 @@ function handleExportError(e: unknown, prefix: string): void {
   if (e instanceof JobsError && e.code.startsWith("KEY")) {
     store.licenseModalReason = "授权码无效或不可用，请检查后重试。";
     store.licenseModalOpen = true;
-  }
-}
-
-function importStageText(stage: string): string {
-  switch (stage) {
-    case "queued":
-      return "导入任务排队中…";
-    case "converting":
-      return "正在转换文档（DOCX → PDF）…";
-    case "rasterizing":
-      return "正在渲染文档底图…";
-    case "extracting":
-      return "正在识别高亮填空区域…";
-    case "downloading":
-      return "正在下载底图…";
-    default:
-      return "正在处理文档…";
   }
 }
 

@@ -157,67 +157,6 @@ fn strikeout_style_opt(idx: i32) -> Option<StrikeoutStyle> {
     (idx >= 0).then(|| strikeout_style_of(idx))
 }
 
-impl From<&TextRegion> for UiRegion {
-    fn from(r: &TextRegion) -> Self {
-        Self {
-            x: r.x,
-            y: r.y,
-            w: r.w,
-            h: r.h,
-            text: r.text.clone(),
-            role_id: r.role_id,
-            highlight: r.highlight.clone(),
-            font_path: r.font_path.clone(),
-            printed: r.printed,
-            font_size: r.font_size,
-            page: r.page,
-            table_index: r.table_index,
-            align: r.align,
-            indent_em: r.indent_em,
-            paragraphs: r
-                .paragraphs
-                .iter()
-                .map(|p| UiParagraph {
-                    text: p.text.clone(),
-                    align: match p.align {
-                        Align::Center => 1,
-                        Align::Right => 2,
-                        _ => 0,
-                    },
-                    indent_em: if r.font_size > 0 {
-                        p.first_line_indent / r.font_size as f32
-                    } else {
-                        0.0
-                    },
-                    runs: p.runs.iter().map(UiTextRun::from).collect(),
-                })
-                .collect(),
-            word_spacing: r.word_spacing,
-            line_spacing: r.line_spacing,
-            font_size_sigma: r.font_size_sigma,
-            word_spacing_sigma: r.word_spacing_sigma,
-            line_spacing_sigma: r.line_spacing_sigma,
-            perturb_x_sigma: r.perturb_x_sigma,
-            perturb_y_sigma: r.perturb_y_sigma,
-            perturb_theta_sigma: r.perturb_theta_sigma,
-            miswrite_rate: r.miswrite_rate,
-            miswrite_strikeout_style_index: r.miswrite_strikeout_style.map(|s| match s {
-                StrikeoutStyle::Line => 0,
-                StrikeoutStyle::DoubleLine => 1,
-                StrikeoutStyle::Slash => 2,
-                StrikeoutStyle::Cross => 3,
-            }),
-            fill: r
-                .fill
-                .map(|c| format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])),
-            margin_top: r.margin_top,
-            margin_bottom: r.margin_bottom,
-            margin_left: r.margin_left,
-            margin_right: r.margin_right,
-        }
-    }
-}
-
 /// 前端图形标注镜像（camelCase JSON，与 `UiRegion` 同风格）。
 ///
 /// 与 core `ShapeSpec` 的差异只有两处（见冻结契约 §1/§3）：
@@ -278,7 +217,7 @@ impl Default for UiShape {
 pub struct UiParams {
     pub font_path: String,
     pub background_path: String,
-    /// 多页文档底图（PDF/DOCX 导入的逐页 PNG 绝对路径）；背景被手动改走后前端清空
+    /// 多页文档底图（PDF 填空编辑器应用后生成的逐页 PNG 路径）；背景被手动改走后前端清空
     pub background_pages: Vec<String>,
     pub font_size: f32,
     pub word_spacing: f32,

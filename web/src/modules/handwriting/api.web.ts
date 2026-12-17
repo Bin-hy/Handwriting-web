@@ -4,7 +4,6 @@
 import type {
   AutoFitResult,
   DocxImportOutput,
-  DocumentImportResult,
   DownloadProgressPayload,
   MissingAsset,
   PngPage,
@@ -33,14 +32,11 @@ import {
   authorizeLocalExport,
   completeLocalExport,
   createExport,
-  createImport,
   downloadRemote,
-  fetchPageBlob,
   newIdempotencyKey,
   releaseLocalExport,
   uploadAsset,
   waitExport,
-  waitImport,
   type ExportJob,
   type LocalExportGrant,
 } from "./platform/web/jobs";
@@ -147,38 +143,20 @@ export const api = {
     return registerFile(new File([bytes.slice().buffer], fileName, { type }));
   },
 
-  async importDocument(
-    path: string,
-    extractRegions?: boolean,
-    onProgress?: (stage: string) => void,
-  ): Promise<DocumentImportResult> {
-    const file = files.get(path);
-    if (!file) throw new Error("文件已失效，请重新选择");
-    const created = await createImport(file, file.name, !!extractRegions);
-    onProgress?.("queued");
-    const job = await waitImport(created.id, (update) => {
-      if (update.stage) onProgress?.(update.stage);
-    });
-    if (job.status === "failed") {
-      throw new JobsError(
-        job.errorCode || "CONVERT_FAILED",
-        licenseErrorText(job.errorCode, job.errorMessage || undefined),
-      );
-    }
-    const pageUrls = job.pages ?? [];
-    if (!pageUrls.length) throw new Error("未得到任何页面");
-    onProgress?.("downloading");
-    const pages: string[] = [];
-    for (let index = 0; index < pageUrls.length; index += 1) {
-      const blob = await fetchPageBlob(pageUrls[index].url);
-      const name = `page-${String(index + 1).padStart(3, "0")}.png`;
-      pages.push(registerFile(new File([blob], name, { type: "image/png" })));
-    }
-    return {
-      pages,
-      regions: job.regions ?? [],
-      ommlCount: job.ommlCount ?? 0,
-    };
+  /**
+   * 把栅格化后的底图 PNG 字节登记为本地背景资源（web-file:// 路径），
+   * 供 UiParams.backgroundPath / backgroundPages 使用与 wasm put_asset 读取。
+   */
+  registerBackgroundPage(bytes: Uint8Array, name: string): string {
+    const fileName = name.toLowerCase().endsWith(".png") ? name : `${name}.png`;
+    return registerFile(new File([bytes.slice().buffer], fileName, { type: "image/png" }));
+  },
+
+  /** 释放未提交的自定义本地文件（例如取消栅格化后的临时底图），避免内存驻留。 */
+  releaseLocalFile(path: string): void {
+    if (!path.startsWith("web-file://")) return;
+    files.delete(path);
+    registered.delete(path);
   },
 
   async listPresets(): Promise<PresetItem[]> {
@@ -573,7 +551,8 @@ export const dialogs = {
   pickFont: () => pickSessionFont(),
   pickImage: () => pickFile("image/png,image/jpeg,image/webp,image/bmp"),
   pickDocx: () => pickFile(".docx"),
-  pickDocument: () => pickFile(".pdf,.docx"),
+  /** PDF 填空编辑器专用：直接返回本地 File（仅在浏览器内存读取，不上传/不登记） */
+  pickPdf: () => pickRawFile(".pdf,application/pdf"),
   pickPreset: () => pickFile(".json"),
   pickFolder: (_title?: string) => Promise.resolve("download"),
   savePresetAs: (_defaultDir: string) => Promise.resolve("handwrite-preset.json"),

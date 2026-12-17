@@ -15,46 +15,31 @@ import (
 
 	"handwriting/web/backend/internal/handwriting/assets"
 	"handwriting/web/backend/internal/handwriting/domain"
-	"handwriting/web/backend/internal/handwriting/importjob"
 	"handwriting/web/backend/internal/handwriting/job"
 	licensesvc "handwriting/web/backend/internal/license/service"
 	"handwriting/web/backend/internal/platform/httpx"
 )
 
-type ImportService interface {
-	CreateImport(ctx context.Context, req importjob.CreateImportRequest) (*domain.ImportJob, error)
-	GetImport(ctx context.Context, id string) (*domain.ImportJob, error)
-	PageURLs(ctx context.Context, j *domain.ImportJob) ([]importjob.PageURL, error)
-}
-
 type Handlers struct {
-	assets         *assets.Service
-	jobs           *job.Service
-	imports        ImportService
-	publicBase     string
-	fontCDNBase    string
-	fonts          FontManifestProvider
-	importMaxBytes int
-	importLimiter  *ipLimiter
-	importWindow   time.Duration
+	assets      *assets.Service
+	jobs        *job.Service
+	publicBase  string
+	fontCDNBase string
+	fonts       FontManifestProvider
 }
 
 type FontManifestProvider interface {
 	Get(ctx context.Context) (json.RawMessage, int64, error)
 }
 
-func NewHandlers(assetSvc *assets.Service, jobSvc *job.Service, importSvc ImportService,
-	publicBase, fontCDNBase string, fonts FontManifestProvider, importMaxBytes, importRateLimit int) *Handlers {
+func NewHandlers(assetSvc *assets.Service, jobSvc *job.Service,
+	publicBase, fontCDNBase string, fonts FontManifestProvider) *Handlers {
 	return &Handlers{
-		assets:         assetSvc,
-		jobs:           jobSvc,
-		imports:        importSvc,
-		publicBase:     strings.TrimRight(publicBase, "/"),
-		fontCDNBase:    strings.TrimRight(fontCDNBase, "/"),
-		fonts:          fonts,
-		importMaxBytes: importMaxBytes,
-		importLimiter:  newIPLimiter(importRateLimit, time.Hour),
-		importWindow:   time.Hour,
+		assets:      assetSvc,
+		jobs:        jobSvc,
+		publicBase:  strings.TrimRight(publicBase, "/"),
+		fontCDNBase: strings.TrimRight(fontCDNBase, "/"),
+		fonts:       fonts,
 	}
 }
 

@@ -145,27 +145,3 @@ func NewResultConsumer(rdb *goredis.Client, stream, group, consumer string, log 
 func (c *ResultConsumer) Run(ctx context.Context) error {
 	return c.inner.run(ctx)
 }
-
-type ImportResultConsumer struct {
-	inner *streamConsumer
-	log   *slog.Logger
-}
-
-func NewImportResultConsumer(rdb *goredis.Client, stream, group, consumer string, log *slog.Logger, handler func(context.Context, domain.ImportResult) error) *ImportResultConsumer {
-	c := &ImportResultConsumer{
-		inner: &streamConsumer{rdb: rdb, stream: stream, group: group, consumer: consumer, label: "import results", log: log},
-		log:   log,
-	}
-	c.inner.handle = func(ctx context.Context, msg goredis.XMessage) error {
-		var result domain.ImportResult
-		if err := decodeMessage(c.log, "import result", msg, &result); err != nil {
-			return nil
-		}
-		return handler(ctx, result)
-	}
-	return c
-}
-
-func (c *ImportResultConsumer) Run(ctx context.Context) error {
-	return c.inner.run(ctx)
-}

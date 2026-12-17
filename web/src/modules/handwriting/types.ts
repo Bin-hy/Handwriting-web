@@ -20,13 +20,6 @@ export interface DocxImportOutput {
   docFontFamily?: string | null;
 }
 
-export interface DocumentImportResult {
-  pages: string[];
-  regions: UiRegion[];
-  /** DOCX 内 OMML 公式数量（0 = 无公式） */
-  ommlCount?: number;
-}
-
 export interface UiParagraph {
   text: string;
   /** 0 左对齐 / 1 居中 / 2 右对齐 */

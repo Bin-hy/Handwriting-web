@@ -9,7 +9,7 @@ import type { UiShape } from "./UiShape";
  */
 export type UiParams = { fontPath: string, backgroundPath: string, 
 /**
- * 多页文档底图（PDF/DOCX 导入的逐页 PNG 绝对路径）；背景被手动改走后前端清空
+ * 多页文档底图（PDF 填空编辑器应用后生成的逐页 PNG 路径）；背景被手动改走后前端清空
  */
 backgroundPages: Array<string>, fontSize: number, wordSpacing: number, lineSpacing: number, wordSpacingSigma: number, lineSpacingSigma: number, fontSizeSigma: number, perturbXSigma: number, perturbYSigma: number, perturbThetaSigma: number, marginTop: number, marginBottom: number, marginLeft: number, marginRight: number, 
 /**

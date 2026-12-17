@@ -94,7 +94,7 @@ func newLocalExportRouter(t *testing.T) (http.Handler, *apiGrantStore, *apiLicen
 	st := &apiGrantStore{grants: map[string]*domain.LocalExportGrant{}}
 	lic := &apiLicense{}
 	svc := job.New(st, nil, lic, nil, nil, "prod-1", 100, time.Hour, "test-secret")
-	h := NewHandlers(nil, svc, nil, "", "", nil, 1<<20, 100)
+	h := NewHandlers(nil, svc, "", "", nil)
 	r := chi.NewRouter()
 	r.Post("/local-exports/authorize", h.AuthorizeLocalExport)
 	r.Post("/local-exports/{id}/complete", h.CompleteLocalExport)

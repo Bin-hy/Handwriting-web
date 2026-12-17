@@ -1,7 +1,7 @@
 <script setup lang="ts">
 //! 使用教程与功能指南弹窗。
 //!
-//! 详细介绍软件的核心功能、操作流程、PDF/DOCX 文档底图背景高亮识别填空、
+//! 详细介绍软件的核心功能、操作流程、PDF 填空（PDF Edit）编辑器、
 //! 选框调整交互、多角色笔迹混排、逼真度调节技巧，
 //! 以及预设系统、纯背景预览、深色模式等更多实用功能。
 
@@ -61,8 +61,7 @@ function restartOnboarding(): void {
                   <div class="step-text">
                     · <strong>纯文字</strong>：点「① 内容 → 写文字 / 编辑正文」，粘贴或输入文字，回车分段，选中文字还能指定笔迹角色。<br />
                     · <strong>Word 正文</strong>：点「导入 Word 正文 (.docx)」，自动提取段落、对齐与缩进。<br />
-                    · <strong>试卷 / 表格</strong>：在 Word 里把要手写的部分用<strong>高亮</strong>标出，另存为 PDF 后点「导入 PDF / Word 打印底图」，
-                    软件会自动擦除高亮并识别成手写填空区域。
+                    · <strong>试卷 / 表格</strong>：点「打开 PDF 填空（PDF Edit）」打开本地 PDF，在页面上框选或拖选文字（可选「识别高亮（建议）」辅助生成建议框），应用后即为手写填空区域。
                   </div>
                 </div>
               </div>
@@ -91,54 +90,60 @@ function restartOnboarding(): void {
           </NScrollbar>
         </NTabPane>
 
-        <!-- Tab 2: 文档底图与高亮填空 -->
+        <!-- Tab 2: PDF 填空编辑器 -->
         <NTabPane name="highlight" tab="📑 试卷/表格高亮填空">
           <NScrollbar style="max-height: 520px" trigger="none">
             <div class="help-pane">
-              <NAlert type="success" title="核心特色：彻底解决试卷、表格、实验报告格式错位问题" style="margin-bottom: 12px">
-                复杂的试卷题目、带表格的实验报告如果全部重新排版，极易发生字体变样、行距表格跑偏。通过<strong>「高亮背景填空模式」</strong>，未标记题干原样保留为高清单页底图，仅将标记的高亮文字提取为手写体，实现天衣无缝的真实填空效果！
+              <NAlert type="success" title="核心特色：在浏览器本地对 PDF 做填空排版，原版式不改动" style="margin-bottom: 12px">
+                复杂的试卷、带表格的实验报告如果全部重新排版，极易发生字体变样、行距表格跑偏。用<strong>「PDF 填空（PDF Edit）」</strong>打开原 PDF，未框选的题干、表格与图形原样保留为高清底图，只为框选的填空区域生成手写或打印文字，实现自然的真实填空效果。PDF 只在浏览器本地解析，不会上传。
               </NAlert>
 
               <div class="feature-section">
-                <div class="section-title">第一步：在 Word / 文档中高亮标记手写部分</div>
+                <div class="section-title">第一步：准备 PDF（推荐 ⭐）</div>
                 <div class="guide-text">
-                  打开您的原始 Word（.docx）文件：
                   <ul class="guide-list">
-                    <li>需要保持打印字体的题目、表格、题干等：<strong>保持无背景高亮</strong>。</li>
-                    <li>需要模拟手写填空的内容（如姓名、学号、填空题答案、论述题手写内容）：选中文字，点击 Word 工具栏的<strong>「突出显示文本颜色（高亮色）」</strong>涂上背景色（如黄色、绿色、青色等）。</li>
+                    <li>在 Word / WPS 里编辑好原文档，点击「文件 → 另存为 PDF」或「导出为 PDF」。</li>
+                    <li><strong>Word 文档</strong>：若已有 .docx 文件，可在「Word 编辑器」里打开并导出 PDF，或直接在「① 内容 → 导入 Word 正文 (.docx)」把正文解析为可编辑段落；<strong>PDF 填空入口只接受 <code>.pdf</code></strong>。</li>
+                    <li><strong>可选高亮准备</strong>：在 Word 里把「要手写的内容」用「突出显示文本颜色（高亮）」涂上黄色 / 绿色 / 青色等背景色再另存 PDF，供后续「识别高亮（建议）」辅助生成建议框；不涂高亮也可以完全手动框选或拖选文字。</li>
                   </ul>
                 </div>
               </div>
 
               <div class="feature-section">
-                <div class="section-title">第二步：导出为 PDF 导入（强烈推荐 ⭐）</div>
+                <div class="section-title">第二步：打开 PDF 填空</div>
                 <div class="guide-text">
-                  在 Word 中点击「文件」→「另存为 PDF」或「导出为 PDF」。<br />
-                  然后在软件的<strong>「① 内容」</strong>组点击<strong>「导入 PDF / Word 打印底图」</strong>并选择该 PDF 文件。<br />
-                  <NTag size="small" type="warning" style="margin-top: 6px">💡 为什么推荐 PDF？</NTag>
-                  Word 文档直接解析受本机字体环境和排版引擎差异影响，个别版式可能轻微偏移；而 PDF 具备固化的矢量排版和嵌入字形，本软件能 <strong>100% 精确像素级还原文档每一页底图</strong>。
+                  在「① 内容」组点击<strong>「打开 PDF 填空（PDF Edit）」</strong>（快速开始卡也可进入），选择本地 <code>.pdf</code> 文件。<br />
+                  编辑器支持连续滚动、缩放、翻页与旋转页；加密、损坏、超过 100 页或 100MB 的文件会给出明确提示，不会改动你已有的内容。
                 </div>
               </div>
 
               <div class="feature-section">
-                <div class="section-title">第三步：自动智能识别与生成</div>
+                <div class="section-title">第三步：创建手写区域</div>
                 <div class="guide-text">
-                  导入时，软件会自动执行以下智能处理：
                   <ol class="guide-list">
-                    <li><strong>自动擦除高亮背景色</strong>：底图上被高亮涂抹的底色块会被无痕擦除并恢复为洁净的纸张底色；</li>
-                    <li><strong>精准定位与字号校准</strong>：通过全角字符紧包围盒度量算法，智能校准原文字号与行距，并在对应位置自动创建手写区域；</li>
-                    <li><strong>自动绑定笔迹角色</strong>：不同颜色高亮会自动划分归属角色（如黄色归为手写角色 1，绿色归为手写角色 2）。</li>
+                    <li><strong>框选区域</strong>：在页面上按住鼠标拖出矩形框，随后在右侧填写该区域的文字（支持多行），可逐框调整字号（pt）与角色。</li>
+                    <li><strong>选择 / 选字</strong>：切换到「选择 / 选字」后直接拖选 PDF 里的文字，鼠标松开即按选区自动创建区域并带入文字、估算字号；无文本层的扫描件请使用「框选区域」。</li>
+                    <li><strong>识别高亮（建议）</strong>：点击后可自动检测高亮色块并生成<strong>虚线建议框</strong>（不是最终结果）；可「接受建议」转为正式区域、「清空建议」或逐框删除，建议不会覆盖你已手动创建的框。</li>
+                    <li><strong>微调</strong>：拖动区域平移、拖 8 个手柄缩放，可复制、删除；文字为空白的区域在应用时会被忽略。</li>
                   </ol>
                 </div>
               </div>
 
               <div class="feature-section">
-                <div class="section-title">💡 贴心弹窗：不想要识别背景色 / 懒得改模板？</div>
+                <div class="section-title">第四步：角色与颜色归并</div>
                 <div class="guide-text">
-                  针对不同用户的使用习惯，软件会在导入时弹出确认选项：
+                  高亮建议按颜色自动归并为手写角色（如黄色归为手写角色 1、绿色归为手写角色 2，对应笔迹角色 <code>roleId ≥ 2</code>）；「打印体」角色（<code>roleId = 1</code>）可让该区域不手写、保持印刷字。应用后可在主站「② 字迹 → 多人笔迹 / 打印混排」里为每个角色配置字体、墨色与扰动。
+                </div>
+              </div>
+
+              <div class="feature-section">
+                <div class="section-title">第五步：应用、预览与导出</div>
+                <div class="guide-text">
                   <ul class="guide-list">
-                    <li><strong>PDF 想要保留背景色（不擦除、不提取选框）</strong>：导入 PDF / Word 打印底图时选择<strong>「仅作为纯底图」</strong>，软件将完整保留文档原始色彩、图像与文字，原样作为背景信纸。</li>
-                    <li><strong>Word 模板有高亮但想通篇全手写</strong>：导入 Word 正文文本 (.docx) 时选择<strong>「全文手写模式」</strong>，软件自动忽略所有高亮背景标记，无需手动改模板，整篇直接全手写排版。</li>
+                    <li>点击<strong>「应用」</strong>：逐页把 PDF 栅格化为 300 DPI 底图并擦除已填区域处的原文字 / 高亮（避免与手写重叠），生成主站文档底图与区域；应用过程可取消，取消或失败都不会改动现有内容。</li>
+                    <li><strong>纯底图模式</strong>：不创建任何区域直接应用，全部页面原样保留为底图，可翻页预览与导出。</li>
+                    <li><strong>再次编辑</strong>：应用后在「① 内容」点<strong>「编辑 PDF 框选」</strong>即可回填本次区域与角色继续修改；原 PDF 字节仅保存在当前页面内存，刷新后需重新选择同一 PDF，当前底图被更换时会提示而不会覆盖。</li>
+                    <li>应用后在主站按需微调区域与角色，点「导出 PDF / 导出图片」即可生成 300 DPI 成品，后续预览、导出与授权流程全部沿用主站能力。</li>
                   </ul>
                 </div>
               </div>
@@ -169,7 +174,7 @@ function restartOnboarding(): void {
                 <div class="guide-text">
                   在右栏「② 字迹」里点<strong>「多人笔迹 / 打印混排」</strong>展开角色列表：
                   <ul class="guide-list">
-                    <li>系统默认为角色 0（主手写体）与角色 1（默认打印体）；导入带高亮的文档后，会自动为各高亮颜色生成角色（如手写角色 1、角色 2）。</li>
+                    <li>系统默认为角色 0（主手写体）与角色 1（默认打印体）；在 PDF 填空里识别高亮后，会按高亮颜色自动生成角色（如手写角色 1、角色 2）。</li>
                     <li>您可以为每个角色单独设置<strong>不同的手写字体文件</strong>、<strong>墨水颜色</strong>（如黑色中性笔、蓝色圆珠笔、红笔批改）以及<strong>专属扰动强度</strong>。</li>
                     <li>修改角色属性后，所有关联该角色的手写区域会自动同步更新，轻松实现两人共写、批改痕迹或不同章节字迹风格混排！</li>
                   </ul>
@@ -273,7 +278,7 @@ function restartOnboarding(): void {
               <div class="feature-section">
                 <div class="section-title">2. 纯背景预览：先摆版式，再填内容</div>
                 <div class="guide-text">
-                  无需输入任何文字：选好纸张（或导入 PDF / Word 打印底图）后，左侧预览区会直接显示底图。先浏览整体版式、规划每处手写区域的位置，再逐页框选与录入文字，思路更顺畅。
+                  无需输入任何文字：选好纸张（或用「打开 PDF 填空」应用一份 PDF 底图）后，左侧预览区会直接显示底图。先浏览整体版式、规划每处手写区域的位置，再逐页框选与录入文字，思路更顺畅。
                 </div>
               </div>
 

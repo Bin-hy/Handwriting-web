@@ -11,10 +11,6 @@ path = "src/lib.rs"
 name = "render-worker"
 path = "src/bin/render-worker.rs"
 
-[[bin]]
-name = "import-rasterizer"
-path = "src/bin/import-rasterizer.rs"
-
 [dependencies]
 handwrite-sim = { path = "../../Handwriting-sim-rs/crates/core" }
 anyhow = "1"

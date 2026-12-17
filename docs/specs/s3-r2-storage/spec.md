@@ -44,7 +44,7 @@
 - 公共字体清单结构 v2、管理端字体管理 UI 交互、上传大小/格式限制、审计动作变更。
 - 数据库 schema 变更、对象生命周期/自动清理策略、版本历史与回滚机制。
 - 存储桶 CORS、R2 令牌、自定义域名等云端资源自动配置脚本（文档给出配置要求）。
-- `render-worker` / `import-rasterizer` 代码变更（它们继续只使用预签名 URL，不内置存储 SDK）。
+- `render-worker` 代码变更（继续只使用预签名 URL，不内置存储 SDK）；`import-rasterizer` 已随服务端导入链路于 2026-12-17 删除（见 `docs/specs/web-pdf-fill-editor/spec.md`）。
 
 ## 验收标准
 

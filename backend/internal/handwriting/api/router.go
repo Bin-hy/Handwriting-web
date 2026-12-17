@@ -27,8 +27,6 @@ func NewRouter(h *Handlers, rdb *goredis.Client, allowedOrigins []string, rateLi
 		r.Post("/exports", h.CreateExport)
 		r.Get("/exports/{id}", h.GetExport)
 		r.Post("/exports/{id}/download-url", h.DownloadURL)
-		r.Post("/imports", h.CreateImport)
-		r.Get("/imports/{id}", h.GetImport)
 		r.Post("/local-exports/authorize", h.AuthorizeLocalExport)
 		r.Post("/local-exports/{id}/complete", h.CompleteLocalExport)
 		r.Post("/local-exports/{id}/release", h.ReleaseLocalExport)

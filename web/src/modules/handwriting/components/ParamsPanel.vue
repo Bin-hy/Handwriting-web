@@ -41,11 +41,12 @@ import {
   exportPdf,
   fileName,
   importDocx,
-  importDocument,
   loadPanelCollapseState,
   loadPresetFromDialog,
   openLicenseModal,
+  openPdfFillEditor,
   openTextEditor,
+  reopenPdfFillEditor,
   resetAutoFit,
   runAutoFit,
   savePanelCollapseState,
@@ -108,6 +109,8 @@ const expandedNames = computed<Array<string | number>>({
 
 const mode = computed(() => workflowMode());
 const showRegions = computed(() => store.regions.length > 0 || mode.value === "document");
+/** 文档模式下可随时重开「编辑 PDF 框选」；会话快照失效（刷新/换底图）时由 store 给出提示 */
+const canReopenPdfFill = computed(() => mode.value === "document");
 const autoFont = computed(() => !!store.fontPath && store.fontPath === store.autoFontPath);
 
 const anyLocked = computed(() => Object.values(store.autoLocked).some(Boolean));
@@ -143,7 +146,7 @@ const contentSummary = computed(() => {
   const shapes = store.shapes.length;
   const shapePart = shapes > 0 ? ` · 图形 ${shapes} 个` : "";
   if (mode.value === "document") {
-    return `文档底图 ${store.docPages?.length ?? 0} 页${shapePart}`;
+    return `PDF 填空 ${store.docPages?.length ?? 0} 页${shapePart}`;
   }
   if (textParaCount.value > 0) {
     return `${textParaCount.value} 段 · ${textCharCount.value} 字${shapePart}`;
@@ -245,7 +248,7 @@ function expandRegions(): void {
             <div class="step-summary-main">
               <span v-if="mode === 'empty'" class="step-empty">还没有内容，从下面选一种方式开始</span>
               <span v-else-if="mode === 'document'">
-                已导入 {{ store.docPages?.length ?? 0 }} 页文档底图
+                已应用 PDF 填空 {{ store.docPages?.length ?? 0 }} 页
                 <span v-if="store.docStatus" class="step-sub">· {{ store.docStatus }}</span>
               </span>
               <span v-else-if="textParaCount > 0">
@@ -279,17 +282,24 @@ function expandRegions(): void {
 
           <div class="import-entry">
             <div class="import-entry-head">
-              <NButton size="small" @click="importDocument()">导入 PDF / Word 打印底图</NButton>
+              <NButton size="small" data-testid="open-pdf-fill" @click="openPdfFillEditor()">打开 PDF 填空（PDF Edit）</NButton>
+              <NButton
+                v-if="canReopenPdfFill"
+                size="small"
+                secondary
+                data-testid="reopen-pdf-fill"
+                @click="reopenPdfFillEditor()"
+              >编辑 PDF 框选</NButton>
               <span class="step-tag">试卷 / 表格</span>
             </div>
             <div class="import-entry-desc">
-              逐页作为底图，可选「识别高亮填空」或「纯底图」；识别后可逐区域微调。
+              在浏览器本地打开 PDF，框选或拖选文字创建手写区域（可辅助识别高亮建议）；应用后按原版式预览、微调与导出。PDF 不会上传。
             </div>
           </div>
 
           <div v-if="mode === 'document'" class="step-summary" style="margin-top: 2px">
             <div class="step-summary-main">
-              <span class="step-sub">提示：在 Word 里先把「要手写的内容」用高亮标出，另存 PDF 再导入，版式最稳。</span>
+              <span class="step-sub">提示：在 Word 里把「要手写的内容」用高亮标出并另存为 PDF，打开后点「识别高亮（建议）」即可生成建议框；也可直接框选或拖选文字。</span>
             </div>
             <NButton size="small" tertiary @click="expandRegions()">查看区域</NButton>
           </div>
@@ -357,7 +367,7 @@ function expandRegions(): void {
             <NButton size="small" @click="chooseBackground()">上传</NButton>
           </div>
           <div v-else class="hint-line" style="margin-top: 0">
-            当前使用文档底图；换纸张请重新导入文档，或导入 Word 正文切回文字模式。
+            当前使用 PDF 填空底图；换纸张请重新打开 PDF 填空，或导入 Word 正文切回文字模式。
           </div>
 
           <div class="group-card">

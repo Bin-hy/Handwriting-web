@@ -17,8 +17,6 @@ RUN cargo build --release
 FROM debian:bookworm-slim
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /src/Handwriting-sim-web/render-worker/target/release/render-worker /usr/local/bin/render-worker
-RUN useradd -r -u 10001 worker \
-    && mkdir -p /work/jobs \
-    && chown -R worker:worker /work
+RUN useradd -r -u 10001 worker
 USER worker
 ENTRYPOINT ["/usr/local/bin/render-worker"]

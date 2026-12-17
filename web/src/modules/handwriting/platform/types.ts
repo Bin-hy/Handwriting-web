@@ -1,5 +1,5 @@
 import type { AssetManifest } from "../../../generated";
-import type { DocxImportOutput, UiParams, UiRegion } from "../types";
+import type { DocxImportOutput, UiParams } from "../types";
 
 export interface RenderWarning {
   message: string;
@@ -31,22 +31,6 @@ export interface ExportHandle {
   done: Promise<void>;
 }
 
-export interface ImportOptions {
-  extractRegions: boolean;
-  mode: "extract" | "keep";
-}
-
-export interface DocumentImportResult {
-  pages: string[];
-  regions: UiRegion[];
-  docFontFamily?: string | null;
-}
-
-export interface ImportHandle {
-  id: string;
-  done: Promise<DocumentImportResult>;
-}
-
 export interface AssetFile {
   name: string;
   url: string;
@@ -66,7 +50,6 @@ export interface PlatformApi {
   exportPdf(params: UiParams): Promise<ExportHandle>;
   exportPngZip(params: UiParams): Promise<ExportHandle>;
   importDocx(fontSize: number): Promise<DocxImportOutput | null>;
-  importDocument(opts: ImportOptions): Promise<ImportHandle | null>;
   pickFont(): Promise<AssetFile | null>;
   pickBackground(): Promise<AssetFile | null>;
   loadPreset(): Promise<LoadedPreset | null>;

@@ -6,8 +6,6 @@ use serde::Serialize;
 use tracing::warn;
 
 pub mod assets;
-pub mod import;
-pub mod protocol;
 pub mod render;
 pub mod ui_params;
 
@@ -34,21 +32,6 @@ impl StreamConfig {
                 .unwrap_or_else(|_| "render-workers".into()),
             consumer,
             concurrency: env_usize("WORKER_CONCURRENCY", 2),
-        }
-    }
-
-    pub fn import_from_env() -> Self {
-        let consumer = format!("{}-import", consumer_name());
-        Self {
-            redis_url: std::env::var("REDIS_URL")
-                .unwrap_or_else(|_| "redis://127.0.0.1:6379".into()),
-            stream: std::env::var("IMPORT_JOB_STREAM").unwrap_or_else(|_| "import:jobs".into()),
-            result_stream: std::env::var("IMPORT_RESULT_STREAM")
-                .unwrap_or_else(|_| "import:results".into()),
-            group: std::env::var("IMPORT_CONSUMER_GROUP")
-                .unwrap_or_else(|_| "import-workers".into()),
-            consumer,
-            concurrency: env_usize("IMPORT_CONCURRENCY", 1),
         }
     }
 }
@@ -111,20 +94,6 @@ pub async fn publish_json<T: Serialize>(
     Ok(())
 }
 
-pub async fn publish_stage(
-    client: &redis::Client,
-    cfg: &StreamConfig,
-    job_id: &str,
-    stage: &str,
-) -> Result<()> {
-    let value = serde_json::json!({
-        "job_id": job_id,
-        "event": "stage",
-        "stage": stage,
-    });
-    publish_json(client, &cfg.result_stream, &value).await
-}
-
 pub async fn publish_heartbeat(client: &redis::Client, consumer: &str) -> Result<()> {
     let mut conn = client.get_multiplexed_async_connection().await?;
     let ts = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
@@ -155,13 +124,6 @@ pub fn http_client(timeout: Duration) -> Result<reqwest::Client> {
 }
 
 pub fn env_usize(name: &str, default: usize) -> usize {
-    std::env::var(name)
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(default)
-}
-
-pub fn env_u64(name: &str, default: u64) -> u64 {
     std::env::var(name)
         .ok()
         .and_then(|v| v.parse().ok())

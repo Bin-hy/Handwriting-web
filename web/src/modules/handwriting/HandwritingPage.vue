@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from "vue";
 import { darkTheme, NButton, NConfigProvider, NDialogProvider, NMessageProvider, NPopselect } from "naive-ui";
 import type { GlobalThemeOverrides } from "naive-ui";
 import AboutModal from "./components/AboutModal.vue";
@@ -12,9 +12,11 @@ import PreviewPane from "./components/PreviewPane.vue";
 import UpdateModal from "./components/UpdateModal.vue";
 import {
   APP_VERSION,
+  applyPdfFill,
   buildParams,
   cancelRegionEdit,
   clearShapeSelection,
+  closePdfFillEditor,
   cycleThemePreference,
   deleteShape,
   doRender,
@@ -39,6 +41,14 @@ import {
   store,
 } from "./store";
 import type { ThemePreference } from "./store";
+import type { PdfFillApplyPayload } from "./pdf-fill/applyToStore";
+
+// PDF 填空编辑器全屏弹层：懒加载，只在打开时下载 EmbedPDF/PDFium 代码与 WASM
+const PdfFillEditor = defineAsyncComponent(() => import("./pdf-fill/PdfFillEditor.vue"));
+
+function onPdfFillApply(payload: PdfFillApplyPayload): void {
+  applyPdfFill(payload);
+}
 
 // 状态栏主题按钮的 Popselect 选项（自动 / 浅色 / 深色）
 const themeOptions = [
@@ -168,7 +178,8 @@ function hasOpenModal(): boolean {
     store.helpModalOpen ||
     store.aboutModalOpen ||
     store.updateModalOpen ||
-    store.onboardingOpen
+    store.onboardingOpen ||
+    store.pdfFillOpen
   );
 }
 
@@ -252,6 +263,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
           <AssetDownloadTip />
         </div>
 
+        <PdfFillEditor
+          v-if="store.pdfFillOpen"
+          :file="store.pdfFillFile"
+          :restore="store.pdfFillRestore"
+          @apply="onPdfFillApply"
+          @cancel="closePdfFillEditor"
+        />
         <HelpModal />
         <AboutModal />
         <UpdateModal />

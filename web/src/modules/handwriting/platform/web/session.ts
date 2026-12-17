@@ -1,6 +1,6 @@
 let sessionReady: Promise<void> | null = null;
 
-/** 首次访问建立匿名会话 Cookie，用于绑定上传/导入/导出任务。 */
+/** 首次访问建立匿名会话 Cookie，用于绑定上传/导出任务。 */
 export function ensureSession(): Promise<void> {
   if (!sessionReady) {
     sessionReady = fetch("/api/session", {

@@ -1,8 +1,4 @@
-import type { UiRegion } from "../../types";
-
 const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
-
-export type ImportStage = "queued" | "running" | "converting" | "rasterizing" | "extracting";
 
 export interface ExportJob {
   job_id: string;
@@ -13,23 +9,6 @@ export interface ExportJob {
   download_url?: string;
   error_code?: string | null;
   error_message?: string | null;
-}
-
-export interface ImportPageURL {
-  url: string;
-  width: number;
-  height: number;
-}
-
-export interface ImportJob {
-  id: string;
-  status: "queued" | "running" | "succeeded" | "failed";
-  stage?: string;
-  pages?: ImportPageURL[];
-  regions?: UiRegion[];
-  ommlCount: number;
-  errorCode?: string | null;
-  errorMessage?: string | null;
 }
 
 export interface ExportAssetBinding {
@@ -201,36 +180,8 @@ export async function getExport(id: string, signal?: AbortSignal): Promise<Expor
   return requestJSON<ExportJob>(`/api/v1/exports/${encodeURIComponent(id)}`, { signal });
 }
 
-export interface CreateImportResponse {
-  id: string;
-  status: ImportJob["status"];
-  ommlCount: number;
-}
-
-export async function createImport(
-  file: Blob,
-  filename: string,
-  extractRegions: boolean,
-  signal?: AbortSignal,
-): Promise<CreateImportResponse> {
-  const form = new FormData();
-  form.append("file", file, filename);
-  form.append("extract_regions", String(extractRegions));
-  return requestJSON<CreateImportResponse>("/api/v1/imports", {
-    method: "POST",
-    headers: { "Idempotency-Key": newIdempotencyKey() },
-    body: form,
-    signal,
-  });
-}
-
-export async function getImport(id: string, signal?: AbortSignal): Promise<ImportJob> {
-  return requestJSON<ImportJob>(`/api/v1/imports/${encodeURIComponent(id)}`, { signal });
-}
-
 const POLL_INTERVAL_MS = 1000;
 const EXPORT_TIMEOUT_MS = 10 * 60 * 1000;
-const IMPORT_TIMEOUT_MS = 10 * 60 * 1000;
 
 async function poll<T extends { status: string }>(
   fetchOne: (signal: AbortSignal) => Promise<T>,
@@ -258,14 +209,6 @@ export function waitExport(
   return poll((s) => getExport(id, s), onUpdate, EXPORT_TIMEOUT_MS, signal);
 }
 
-export function waitImport(
-  id: string,
-  onUpdate?: (job: ImportJob) => void,
-  signal?: AbortSignal,
-): Promise<ImportJob> {
-  return poll((s) => getImport(id, s), onUpdate, IMPORT_TIMEOUT_MS, signal);
-}
-
 export async function downloadRemote(url: string, filename: string): Promise<void> {
   let res: Response;
   try {
@@ -281,15 +224,4 @@ export async function downloadRemote(url: string, filename: string): Promise<voi
   anchor.download = filename;
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-}
-
-export async function fetchPageBlob(url: string): Promise<Blob> {
-  let res: Response;
-  try {
-    res = await fetch(url);
-  } catch {
-    throw new JobsError("NETWORK", "页图下载失败，请检查网络后重试");
-  }
-  if (!res.ok) throw new JobsError("DOWNLOAD_FAILED", `页图下载失败（HTTP ${res.status}）`);
-  return res.blob();
 }

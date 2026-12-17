@@ -1,7 +1,7 @@
 <script setup lang="ts">
 //! 空状态开始卡：不输入任何内容时，把「下一步」直接摆在预览区中央。
 //!
-//! 四个入口分别对应：写文字 / 导入 Word 正文 / 导入文档底图 / 看示例。
+//! 四个入口分别对应：写文字 / 导入 Word 正文 / 打开 PDF 填空 / 看示例。
 //! 字体缺失时在卡片内给出兜底按钮，而不是让用户去状态栏找报错。
 
 import { computed, ref } from "vue";
@@ -13,8 +13,8 @@ import {
   doRender,
   ensureUsableFont,
   importDocx,
-  importDocument,
   loadSample,
+  openPdfFillEditor,
   openTextEditor,
   store,
 } from "../store";
@@ -105,9 +105,10 @@ async function pickPaper(): Promise<void> {
       <NButton
         size="large"
         :loading="busy === 'document'"
-        @click="run('document', importDocument)"
+        data-testid="quick-start-pdf-fill"
+        @click="run('document', openPdfFillEditor)"
       >
-        导入试卷 / 表格底图
+        打开 PDF 填空（PDF Edit）
       </NButton>
     </div>
 
