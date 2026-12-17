@@ -167,7 +167,9 @@ const {
     askDialog({
       type: "info",
       title: "导出 PDF",
-      content: `接下来将打开浏览器打印窗口。请在「目标打印机」中选择「另存为 PDF」（或「存储为 PDF」），默认文件名为「${fileName}」。`,
+      content:
+        `接下来将打开浏览器打印窗口：请在「目标打印机」中选择「另存为 PDF」（不要直接点击「打印」，否则不会生成文件），默认文件名为「${fileName}」。` +
+        `建议展开「更多设置」取消勾选「页眉和页脚」，避免 PDF 中带上网址与日期。`,
       positiveText: "打开打印窗口",
       negativeText: "取消",
     }),
